@@ -9,8 +9,8 @@ import { fileURLToPath } from 'node:url';
 import { openDb, FIELDS } from './db.js';
 import { readSheet, mapColumns, rowsToBooks, saveBooks, SYNONYMS } from './importer.js';
 import { scanFolder } from './scanner.js';
-import { createEnricher, enrichBook } from './covers.js';
-import { aiAvailable, aiSearch } from './ai.js';
+import { createEnricher, enrichBook, lookupIsbn } from './covers.js';
+import { aiAvailable, aiSearch, providerOf, warmUpAI } from './ai.js';
 import { normalizeIsbn } from './isbn.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -43,6 +43,7 @@ app.get('/api/config', (req, res) => {
   res.json({
     ai: aiAvailable(savedKey()),
     aiKeySaved: Boolean(savedKey()),
+    aiProvider: aiAvailable(savedKey()) ? providerOf(savedKey()) : null,
     digitalFolder: lib.getSetting('digital_folder'),
     home: os.homedir(),
     synonyms: Object.keys(SYNONYMS),
@@ -51,7 +52,10 @@ app.get('/api/config', (req, res) => {
 });
 
 app.put('/api/config', wrap((req, res) => {
-  if ('anthropicKey' in req.body) lib.setSetting('anthropic_key', String(req.body.anthropicKey || '').trim() || null);
+  if ('anthropicKey' in req.body) {
+    lib.setSetting('anthropic_key', String(req.body.anthropicKey || '').trim() || null);
+    warmUpAI(savedKey()).catch(() => {});
+  }
   res.json({ ok: true, ai: aiAvailable(savedKey()) });
 }));
 
@@ -129,6 +133,20 @@ app.post('/api/books/:id/open', wrap((req, res) => {
   }
   res.json({ ok: true });
 }));
+
+// Dados de um ISBN para preencher o formulário (não grava nada)
+app.get('/api/lookup/isbn/:isbn', wrap(async (req, res) => {
+  const isbn = normalizeIsbn(req.params.isbn);
+  if (!isbn) throw new Error('Esse ISBN não parece válido. Confira os números (10 ou 13 dígitos).');
+  const info = await lookupIsbn(isbn);
+  if (!info.title) throw Object.assign(new Error('Não achei esse ISBN nas bases de livros. Preencha à mão.'), { status: 404 });
+  res.json({ isbn, ...info });
+}));
+
+// Lista de estantes já usadas (para sugerir no formulário)
+app.get('/api/locations', (req, res) => {
+  res.json(lib.db.prepare("SELECT location, count(*) AS n FROM books WHERE location IS NOT NULL AND location <> '' GROUP BY location ORDER BY n DESC LIMIT 50").all());
+});
 
 // ---------- importação da planilha ----------
 app.post('/api/import/sheet/preview', express.raw({ type: () => true, limit: '40mb' }), wrap(async (req, res) => {
@@ -221,11 +239,14 @@ app.get('/api/export.csv', (req, res) => {
 
 // ---------- arquivos estáticos ----------
 app.use('/covers', express.static(COVERS, { maxAge: '30d' }));
+app.use('/vendor/fonts/literata', express.static(path.join(ROOT, 'node_modules', '@fontsource-variable', 'literata'), { maxAge: '30d' }));
+app.use('/vendor/fonts/bricolage', express.static(path.join(ROOT, 'node_modules', '@fontsource-variable', 'bricolage-grotesque'), { maxAge: '30d' }));
 app.use('/vendor/pdfjs', express.static(path.join(ROOT, 'node_modules', 'pdfjs-dist', 'build')));
 app.use(express.static(path.join(ROOT, 'public'), { extensions: ['html'] }));
 app.use('/api', (req, res) => res.status(404).json({ error: 'Rota não encontrada.' }));
 
 export function start(port = PORT) {
+  warmUpAI(savedKey()).catch(() => {});
   return app.listen(port, '127.0.0.1', () => {
     console.log(`\n  acheBook aberto em http://localhost:${port}\n  (feche esta janela para desligar)\n`);
   });

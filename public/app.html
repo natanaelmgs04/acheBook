@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Minha biblioteca · acheBook</title>
+  <link rel="icon" href="/img/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/brand.css">
+  <link rel="stylesheet" href="/css/app.css">
+  <script>document.documentElement.dataset.theme = localStorage.getItem('achebook-theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');</script>
+</head>
+<body>
+  <a class="sr-only" href="#conteudo">Ir para a biblioteca</a>
+  <header class="top">
+    <a class="logo" href="/" aria-label="acheBook, página de apresentação"><b>ache</b><i>Book</i></a>
+    <nav class="top-nav" aria-label="Seções">
+      <button class="nav-btn is-on" data-view="biblioteca">Biblioteca</button>
+      <button class="nav-btn" data-view="importar">Importar</button>
+      <button class="nav-btn" data-view="ajustes">Configurações</button>
+    </nav>
+    <div class="top-actions">
+      <button class="icon-btn" id="theme" aria-label="Alternar modo escuro" title="Modo claro ou escuro">
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9Z"/></svg>
+      </button>
+      <button class="btn coral" id="add-book">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z"/></svg>
+        Adicionar livro
+      </button>
+    </div>
+  </header>
+
+  <main id="conteudo">
+    <!-- BIBLIOTECA -->
+    <section class="view is-on" data-view="biblioteca" aria-labelledby="h-busca">
+      <div class="seek">
+        <h1 id="h-busca" class="seek-title">O que você quer achar hoje?</h1>
+        <form class="seek-box" id="seek-form" role="search">
+          <svg class="seek-ico" viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path fill="currentColor" d="M10 3a7 7 0 0 1 5.6 11.2l5.1 5.1-1.4 1.4-5.1-5.1A7 7 0 1 1 10 3Zm0 2a5 5 0 1 0 0 10 5 5 0 0 0 0-10Z"/></svg>
+          <label for="q" class="sr-only">Buscar na biblioteca</label>
+          <input id="q" name="q" type="search" autocomplete="off" placeholder="Título, autor, assunto, editora, estante…">
+          <button type="button" class="seek-ai" id="ai-toggle" aria-pressed="false" title="Descrever o livro com suas palavras e deixar a IA achar">
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 2l1.9 5.6L19.5 9.5l-5.6 1.9L12 17l-1.9-5.6L4.5 9.5l5.6-1.9zM19 14l.9 2.6 2.6.9-2.6.9L19 21l-.9-2.6-2.6-.9 2.6-.9z"/></svg>
+            <span>Perguntar à IA</span>
+          </button>
+        </form>
+        <p class="seek-hint" id="seek-hint">Digite e os livros aparecem na hora. Acentos e letras maiúsculas não importam.</p>
+      </div>
+
+      <div class="ai-answer" id="ai-answer" hidden aria-live="polite"></div>
+
+      <div class="toolbar">
+        <div class="chips" role="radiogroup" aria-label="Mostrar">
+          <button class="chip is-on" role="radio" aria-checked="true" data-kind="">Todos <span id="n-all"></span></button>
+          <button class="chip" role="radio" aria-checked="false" data-kind="fisico">Na estante <span id="n-fis"></span></button>
+          <button class="chip" role="radio" aria-checked="false" data-kind="digital">Digitais <span id="n-dig"></span></button>
+          <button class="chip" role="radio" aria-checked="false" data-kind="fav">Favoritos <span id="n-fav"></span></button>
+        </div>
+        <label class="sort">Ordenar por
+          <select id="sort">
+            <option value="recentes">Adicionados por último</option>
+            <option value="titulo">Título (A–Z)</option>
+            <option value="autor">Autor (A–Z)</option>
+            <option value="ano">Ano (mais novos)</option>
+          </select>
+        </label>
+      </div>
+
+      <p class="result-count" id="result-count" aria-live="polite"></p>
+      <div class="shelves" id="shelves"></div>
+      <div class="empty" id="empty" hidden></div>
+      <div class="more"><button class="btn ghost" id="more" hidden>Mostrar mais livros</button></div>
+    </section>
+
+    <!-- IMPORTAR -->
+    <section class="view" data-view="importar" aria-labelledby="h-imp">
+      <h1 id="h-imp" class="page-title">Trazer seus livros para o acheBook</h1>
+      <p class="lead">Você pode fazer isso quantas vezes quiser: livros repetidos não são duplicados, só completados.</p>
+
+      <div class="imports">
+        <article class="imp" id="imp-sheet">
+          <div class="imp-head">
+            <svg viewBox="0 0 48 48" width="48" height="48" aria-hidden="true"><rect x="6" y="6" width="36" height="36" rx="6" fill="var(--paper-2)"/><path d="M6 18h36M6 30h36M18 6v36" stroke="var(--ink)" stroke-width="2.5"/></svg>
+            <div>
+              <h2>Livros da estante</h2>
+              <p>Envie a planilha (.xlsx ou .csv) com título, autoria, dados de publicação, descrição física e ISBN. As colunas são reconhecidas pelo nome.</p>
+            </div>
+          </div>
+          <label class="drop" id="drop">
+            <input type="file" id="sheet-file" accept=".xlsx,.csv,.tsv,.txt" hidden>
+            <strong>Arraste a planilha para cá</strong>
+            <span>ou clique para escolher o arquivo</span>
+          </label>
+          <div id="sheet-preview" hidden></div>
+        </article>
+
+        <article class="imp" id="imp-folder">
+          <div class="imp-head">
+            <svg viewBox="0 0 48 48" width="48" height="48" aria-hidden="true"><path d="M5 12a3 3 0 0 1 3-3h11l4 5h17a3 3 0 0 1 3 3v19a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3z" fill="var(--mint)"/></svg>
+            <div>
+              <h2>Livros digitais</h2>
+              <p>Escolha a pasta onde estão seus PDFs, EPUBs e outros arquivos. O acheBook só lê a pasta: nada é movido, renomeado ou apagado.</p>
+            </div>
+          </div>
+          <div class="picker">
+            <div class="picker-path" id="picker-path">Escolha uma pasta abaixo</div>
+            <ul class="picker-list" id="picker-list"></ul>
+            <div class="picker-foot">
+              <span id="picker-count"></span>
+              <button class="btn mint" id="scan" disabled>Ler esta pasta</button>
+            </div>
+          </div>
+          <div id="folder-result" aria-live="polite"></div>
+        </article>
+      </div>
+      <div class="covers-progress" id="covers-progress" hidden aria-live="polite"></div>
+    </section>
+
+    <!-- CONFIGURAÇÕES -->
+    <section class="view" data-view="ajustes" aria-labelledby="h-aj">
+      <h1 id="h-aj" class="page-title">Configurações</h1>
+      <div class="settings">
+        <article class="set">
+          <h2>Busca por IA</h2>
+          <p>Com a busca por IA, dá para descrever o livro do jeito que você lembra: “aquele do Jorge Amado que se passa na Bahia”. Ela usa o Claude, da Anthropic, e precisa de uma chave de API (cada busca custa alguns centavos). O catálogo é enviado à Anthropic só no momento da busca.</p>
+          <p class="status" id="ai-status"></p>
+          <form id="ai-form" class="row">
+            <label for="ai-key" class="sr-only">Chave da API da Anthropic</label>
+            <input id="ai-key" type="password" placeholder="Cole aqui a chave (começa com sk-ant-)" autocomplete="off">
+            <button class="btn" type="submit">Salvar chave</button>
+          </form>
+          <button class="btn ghost small" id="ai-remove" hidden>Remover chave</button>
+        </article>
+        <article class="set">
+          <h2>Capas e dados</h2>
+          <p>O acheBook procura capas e informações pelo ISBN (BrasilAPI e Open Library) e guarda tudo no computador. Depois disso, funciona sem internet.</p>
+          <button class="btn ghost" id="enrich-all">Procurar capas que faltam</button>
+        </article>
+        <article class="set">
+          <h2>Cópia de segurança</h2>
+          <p>Baixe toda a biblioteca numa planilha. Bom para guardar num pen drive ou mandar para a família.</p>
+          <a class="btn ghost" href="/api/export.csv" download>Baixar planilha da biblioteca</a>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <!-- FICHA DO LIVRO -->
+  <dialog class="sheet" id="sheet" aria-labelledby="sheet-title">
+    <div class="sheet-inner" id="sheet-body"></div>
+  </dialog>
+
+  <!-- FORMULÁRIO -->
+  <dialog class="sheet form-sheet" id="form-dlg" aria-labelledby="form-title">
+    <form class="sheet-inner book-form" id="book-form" method="dialog" novalidate>
+      <header class="form-head">
+        <h2 id="form-title">Adicionar livro</h2>
+        <button type="button" class="icon-btn" data-close aria-label="Fechar">✕</button>
+      </header>
+      <div class="kind-switch" role="radiogroup" aria-label="Tipo de livro">
+        <label><input type="radio" name="kind" value="fisico" checked> Livro físico</label>
+        <label><input type="radio" name="kind" value="digital"> Livro digital</label>
+      </div>
+      <fieldset>
+        <legend>ISBN</legend>
+        <div class="row">
+          <label class="f grow"><span>Código ISBN (fica no verso, perto do código de barras)</span><input name="isbn" inputmode="numeric" placeholder="978-85-…"></label>
+          <button type="button" class="btn ghost" id="isbn-fill">Preencher pelo ISBN</button>
+        </div>
+        <p class="hint" id="isbn-msg" aria-live="polite"></p>
+      </fieldset>
+      <fieldset>
+        <legend>Título e subtítulo</legend>
+        <label class="f"><span>Título *</span><input name="title" required></label>
+        <label class="f"><span>Subtítulo</span><input name="subtitle"></label>
+      </fieldset>
+      <fieldset>
+        <legend>Autoria</legend>
+        <label class="f"><span>Autor principal (separe vários com ponto e vírgula)</span><input name="authors"></label>
+        <label class="f"><span>Coautores, tradutores, ilustradores</span><input name="contributors" placeholder="trad. Fulano; il. Beltrano"></label>
+      </fieldset>
+      <fieldset>
+        <legend>Dados de publicação</legend>
+        <div class="grid3">
+          <label class="f"><span>Editora</span><input name="publisher"></label>
+          <label class="f"><span>Cidade</span><input name="place"></label>
+          <label class="f"><span>Ano</span><input name="year" inputmode="numeric" maxlength="4"></label>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>Descrição física</legend>
+        <div class="grid3">
+          <label class="f"><span>Edição</span><input name="edition" placeholder="2ª"></label>
+          <label class="f"><span>Páginas</span><input name="pages" inputmode="numeric"></label>
+          <label class="f"><span>Volume ou tomo</span><input name="volume"></label>
+        </div>
+      </fieldset>
+      <fieldset class="only-fisico">
+        <legend>Onde está</legend>
+        <label class="f"><span>Estante, cômodo ou caixa</span><input name="location" placeholder="Estante da sala, prateleira 2" list="locations"></label>
+        <datalist id="locations"></datalist>
+      </fieldset>
+      <fieldset class="only-digital">
+        <legend>Arquivo</legend>
+        <label class="f"><span>Caminho do arquivo no computador</span><input name="file_path" placeholder="C:\Users\…\livro.pdf"></label>
+      </fieldset>
+      <fieldset>
+        <legend>Mais informações</legend>
+        <label class="f"><span>Assuntos</span><input name="subjects" placeholder="Romance, Bahia, Modernismo"></label>
+        <label class="f"><span>Sinopse</span><textarea name="description" rows="3"></textarea></label>
+        <label class="f"><span>Minhas anotações</span><textarea name="notes" rows="2" placeholder="Presente da Maria, emprestado ao João…"></textarea></label>
+      </fieldset>
+      <p class="form-error" id="form-error" role="alert"></p>
+      <footer class="form-foot">
+        <button type="button" class="btn ghost" data-close>Cancelar</button>
+        <button type="submit" class="btn coral" id="form-save">Salvar livro</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <dialog class="confirm" id="confirm">
+    <form method="dialog">
+      <p id="confirm-text"></p>
+      <div class="row end">
+        <button class="btn ghost" value="nao">Cancelar</button>
+        <button class="btn danger" value="sim" id="confirm-yes">Excluir</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>
