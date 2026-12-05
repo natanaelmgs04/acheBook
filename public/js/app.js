@@ -547,6 +547,8 @@ document.addEventListener('keydown', (e) => {
   await refresh();
   if (params.get('ver') === 'importar') show('importar');
   if (params.get('ver') === 'novo') openForm();
+  if (params.get('livro')) openBook(params.get('livro'));
+  if (params.get('ia') && state.aiReady) { setAIMode(true); $('#q').value = params.get('ia'); askAI(); }
   pdfCovers();
   const s = await api('/api/enrich/status');
   if (s.running) watchCovers();

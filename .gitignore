@@ -4,3 +4,5 @@ data/
 video/node_modules/
 video/public/voice/
 *.log
+video/out/
+public/video/*.mp4

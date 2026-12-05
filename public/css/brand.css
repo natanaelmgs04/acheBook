@@ -4,6 +4,7 @@
 @import url('/vendor/fonts/bricolage/index.css');
 @import url('/vendor/fonts/literata/index.css');
 @import url('/vendor/fonts/literata/wght-italic.css');
+[hidden] { display: none !important; }
 
 :root {
   --ink: #1B1F3B;

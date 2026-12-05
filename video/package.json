@@ -1,0 +1,14 @@
+{
+  "name": "achebook-video",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "studio": "node server.mjs",
+    "narration": "python build_narration.py"
+  },
+  "dependencies": {
+    "@fontsource-variable/bricolage-grotesque": "^5.2.0",
+    "@fontsource-variable/literata": "^5.2.0",
+    "mp4-muxer": "^5.2.2"
+  }
+}

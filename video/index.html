@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <title>acheBook · estúdio do vídeo</title>
+  <style>
+    @font-face {
+      font-family: "Bricolage";
+      font-weight: 200 800;
+      src: url(/node_modules/@fontsource-variable/bricolage-grotesque/files/bricolage-grotesque-latin-wght-normal.woff2) format("woff2");
+    }
+    @font-face {
+      font-family: "Literata";
+      font-weight: 200 900;
+      src: url(/node_modules/@fontsource-variable/literata/files/literata-latin-wght-normal.woff2) format("woff2");
+    }
+    @font-face {
+      font-family: "Literata";
+      font-style: italic;
+      font-weight: 200 900;
+      src: url(/node_modules/@fontsource-variable/literata/files/literata-latin-wght-italic.woff2) format("woff2");
+    }
+    body { margin: 0; background: #12152B; color: #F6F1E7; font: 14px system-ui; }
+    #view { display: block; width: min(100vw, 177.78vh); aspect-ratio: 16 / 9; margin: 0 auto; }
+    #status { position: fixed; left: 10px; bottom: 8px; }
+  </style>
+  <script type="importmap">
+    { "imports": { "mp4-muxer": "/node_modules/mp4-muxer/build/mp4-muxer.mjs" } }
+  </script>
+</head>
+<body>
+  <canvas id="view" width="1920" height="1080"></canvas>
+  <p id="status">carregando</p>
+  <script type="module" src="/src/studio.js"></script>
+</body>
+</html>

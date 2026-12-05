@@ -76,7 +76,13 @@ export function toFtsQuery(q) {
     .split(/[^\p{L}\p{N}]+/u)
     .filter((w) => w.length > 0)
     .slice(0, 12);
-  return words.map((w) => `"${w.replace(/"/g, '')}"*`).join(' ');
+  return words.map((w) => `"${stem(w.replace(/"/g, ''))}"*`).join(' ');
+}
+
+// Singular e plural em -ão/-ões/-ães/-ãos viram o mesmo prefixo: "sertão" acha "Os Sertões".
+function stem(w) {
+  const m = w.match(/^(.{3,})(ão|ões|ães|ãos|ao|oes|aes|aos)$/iu);
+  return m ? m[1] : w;
 }
 
 const SORTS = {

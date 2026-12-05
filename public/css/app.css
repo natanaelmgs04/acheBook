@@ -249,11 +249,11 @@ dialog::backdrop { background: rgba(18, 20, 42, .55); backdrop-filter: blur(3px)
 .status.on { color: var(--mint-ink); }
 
 .toast {
-  position: fixed; left: 50%; bottom: 1.6rem; transform: translate(-50%, 150%); z-index: 100;
+  position: fixed; left: 50%; bottom: 1.6rem; transform: translate(-50%, calc(100% + 3rem)); visibility: hidden; z-index: 100;
   background: var(--ink); color: var(--paper); padding: .9rem 1.3rem; border-radius: 999px; font-weight: 600;
-  transition: transform .35s var(--ease-spring); max-width: 92vw; text-align: center;
+  transition: transform .35s var(--ease-spring), visibility 0s .35s; max-width: 92vw; text-align: center;
 }
-.toast.show { transform: translate(-50%, 0); }
+.toast.show { transform: translate(-50%, 0); visibility: visible; transition: transform .35s var(--ease-spring); }
 
 @media (max-width: 760px) {
   .top { flex-wrap: wrap; gap: .6rem; }

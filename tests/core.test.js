@@ -25,6 +25,14 @@ test('CRUD e busca sem acento e por prefixo', () => {
   assert.deepEqual(lib.stats().total, 1);
 });
 
+test('singular acha plural em -ão/-ões', () => {
+  const lib = openDb();
+  lib.create({ title: 'Os Sertões', authors: 'Euclides da Cunha' });
+  lib.create({ title: 'Grande Sertão: Veredas', authors: 'João Guimarães Rosa' });
+  assert.equal(lib.list({ q: 'sertão' }).total, 2);
+  assert.equal(lib.list({ q: 'sertoes' }).total, 2);
+});
+
 test('consulta FTS ignora caracteres especiais', () => {
   assert.equal(toFtsQuery('"dom" OR casmurro*'), '"dom"* "OR"* "casmurro"*');
   assert.equal(toFtsQuery('  '), '');
