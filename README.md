@@ -16,8 +16,8 @@ Uma janelinha minimizada chamada "acheBook" fica aberta enquanto o programa est�
 
 Acima da caixa de busca dá para escolher onde procurar: **Tudo**, **Título**, **Autor**, **Assunto**, **Editora** ou **ISBN**.
 
-- **Autor** nunca é uma busca exata: traz todos os livros daquele autor (“Você tem 4 livros de C. S. Lewis.”).
-- **Título**, **Assunto**, **Editora** e **ISBN** podem achar o livro exato (“Sim, você tem “O Peregrino”.”) ou só parecidos (“Nenhum com esse título exato, mas achei 2 parecidos.”). Os exatos aparecem primeiro, com um marca-página.
+- **Autor**, **Assunto** e **Editora** juntam vários livros: “Você tem 4 livros de C. S. Lewis.”, “Você tem 3 livros sobre oração.”
+- **Título** e **ISBN** podem achar o livro exato (“Sim, você tem “O Peregrino”.”) ou só parecidos (“Nenhum com esse título exato, mas achei 2 parecidos.”). Os exatos aparecem primeiro, com um marca-página.
 - **Descrever** usa a IA para quando você não lembra o título.
 
 ## Primeiros passos dentro do app

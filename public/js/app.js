@@ -221,7 +221,7 @@ const PLACEHOLDERS = {
   editora: 'A editora, como “Mundo Cristão”',
   isbn: 'Os números do ISBN, com ou sem traços',
 };
-const HINT = 'Autor mostra todos os livros dele. Título, assunto, editora e ISBN dizem se você tem exatamente aquele livro.';
+const HINT = 'Autor, assunto e editora mostram todos os livros que você tem deles. Título e ISBN dizem se você tem aquele livro.';
 function pickField(field) {
   const ai = field === 'ia';
   $$('.field').forEach((f) => { const on = f.dataset.field === field; f.classList.toggle('is-on', on); f.setAttribute('aria-selected', on); });

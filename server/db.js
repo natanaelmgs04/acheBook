@@ -104,8 +104,8 @@ export function plain(s) {
   return String(s || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 }
 
-// Diz se o livro é exatamente o que a pessoa procurou naquele campo. Autor nunca é exato:
-// procurar um autor é pedir todos os livros dele.
+// Diz se o livro é exatamente o que a pessoa procurou. Só título e ISBN apontam um livro;
+// autor, assunto e editora são buscas que juntam vários livros e nunca são "exatas".
 export function isExact(book, field, q) {
   const want = plain(q);
   if (!want) return false;
@@ -117,8 +117,6 @@ export function isExact(book, field, q) {
     const t = plain(book.title);
     return t === want || plain(`${book.title} ${book.subtitle || ''}`) === want || t === want.replace(/^(o|a|os|as) /, '') || want === t.replace(/^(o|a|os|as) /, '');
   }
-  if (field === 'editora') return plain(book.publisher) === want;
-  if (field === 'assunto') return String(book.subjects || '').split(/[;,]/).some((x) => plain(x) === want);
   return false;
 }
 

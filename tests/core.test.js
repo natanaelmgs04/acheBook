@@ -111,7 +111,7 @@ test('lê a pasta de digitais sem alterar nada', async () => {
   await assert.rejects(scanFolder(path.join(dir, 'nao-existe')));
 });
 
-test('busca por campo: autor traz vários, título e ISBN podem ser exatos', () => {
+test('busca por campo: autor, assunto e editora trazem vários; só título e ISBN podem ser exatos', () => {
   const lib = openDb();
   lib.create({ title: 'Cristianismo Puro e Simples', authors: 'C. S. Lewis', subjects: 'Apologética' });
   lib.create({ title: 'Cartas de um Diabo a seu Aprendiz', authors: 'C. S. Lewis', subjects: 'Ficção' });
@@ -134,7 +134,8 @@ test('busca por campo: autor traz vários, título e ISBN podem ser exatos', () 
 
   assert.deepEqual(lib.list({ q: '978-85-7325-198-4', field: 'isbn' }).exact, [p.id]);
   assert.equal(lib.list({ q: '978-00-0000-000-0', field: 'isbn' }).total, 0);
-  assert.equal(lib.list({ q: 'paulus', field: 'editora' }).exact.length, 1);
+  assert.equal(lib.list({ q: 'paulus', field: 'editora' }).total, 1);
+  assert.deepEqual(lib.list({ q: 'paulus', field: 'editora' }).exact, []);
   assert.equal(lib.list({ q: 'classicos', field: 'assunto' }).total, 1);
   assert.equal(lib.list({ q: 'lewis' }).total, 3);
 });
