@@ -2,7 +2,9 @@
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const PAGE = 48;
+import { createArc } from './shelf-arc.js';
+
+const PAGE = 400;
 
 async function api(path, opts = {}) {
   const r = await fetch(path, { ...opts, headers: { ...(opts.body && !(opts.body instanceof Blob) && typeof opts.body === 'string' ? { 'Content-Type': 'application/json' } : {}), ...opts.headers } });
@@ -38,7 +40,7 @@ function coverHTML(b) {
 const firstAuthor = (b) => (b.authors || '').split(';').map((s) => s.trim()).filter(Boolean).join(', ');
 
 // ---------- estado ----------
-const state = { q: '', field: '', exact: [], kind: '', sort: 'recentes', offset: 0, items: [], total: 0, aiMode: false, aiReady: false, aiProvider: null, why: null };
+const state = { show: localStorage.getItem('achebook-show') || 'arco', q: '', field: '', exact: [], kind: '', sort: 'recentes', offset: 0, items: [], total: 0, aiMode: false, aiReady: false, aiProvider: null, why: null };
 
 // ---------- navegação ----------
 function show(view) {
@@ -67,38 +69,110 @@ async function stats() {
   return s;
 }
 
-function bookCard(b) {
+function marks(b) {
   const tag = b.status === 'sumiu' ? '<span class="tag gone">sumiu da pasta</span>' : b.kind === 'digital' ? `<span class="tag">${esc((b.file_type || 'digital').toUpperCase())}</span>` : '';
+  const mark = b.motivo || state.exact.includes(b.id) ? '<span class="ribbon" aria-hidden="true"></span>' : '';
+  return `${mark}${b.favorite ? '<span class="fav-dot" aria-hidden="true">★</span>' : ''}${tag}`;
+}
+function bookCard(b) {
   const why = b.motivo ? `<p class="book-why">${esc(b.motivo)}</p>` : '';
-  const exact = state.exact.includes(b.id);
-  const mark = b.motivo || exact ? '<span class="ribbon" aria-hidden="true"></span>' : '';
-  return `<button class="book${exact ? ' is-exact' : ''}" data-id="${b.id}" aria-label="${esc(b.title)}${b.authors ? ', de ' + esc(firstAuthor(b)) : ''}">
-    <span class="book-cover">${mark}${b.favorite ? '<span class="fav-dot" aria-hidden="true">★</span>' : ''}${tag}${coverHTML(b)}</span>
+  return `<button class="book" data-id="${b.id}" aria-label="${esc(b.title)}${b.authors ? ', de ' + esc(firstAuthor(b)) : ''}">
+    <span class="book-cover">${marks(b)}${coverHTML(b)}</span>
+    <span class="book-meta"><span class="book-title">${esc(b.title)}</span><span class="book-author">${esc(firstAuthor(b) || 'Autor desconhecido')}</span>${why}</span>
   </button>`;
 }
-function bookCaption(b) {
-  const why = b.motivo ? `<p class="book-why">${esc(b.motivo)}</p>` : '';
-  return `<div class="book-meta"><div class="book-title">${esc(b.title)}</div><div class="book-author">${esc(firstAuthor(b) || 'Autor desconhecido')}</div>${why}</div>`;
+
+// Lombada desenhada para a estante curva. A cor vem da capa (quando há foto) ou do tecido sorteado.
+const coverTone = new Map();
+function spineHTML(b) {
+  const [cloth, letter, gold] = CLOTHS[hash(b.title + (b.authors || '')) % CLOTHS.length];
+  const tone = coverTone.get(b.id);
+  const author = (b.authors || '').split(';')[0].trim().split(/\s+/).pop() || '';
+  return `<div class="spine" style="--cloth:${tone?.bg || cloth};--letter:${tone?.fg || letter};--gold:${gold}"><span class="st">${esc(b.title)}</span><span class="sa">${esc(author)}</span></div>`;
+}
+function arcCoverHTML(b) { return `${marks(b)}${coverHTML(b)}`; }
+
+// lê a cor média da foto da capa (uma vez por livro) para pintar a lombada do mesmo tom
+function sampleTone(b) {
+  if (!b.cover || coverTone.has(b.id)) return;
+  coverTone.set(b.id, null);
+  const img = new Image();
+  img.onload = () => {
+    try {
+      const c = Object.assign(document.createElement('canvas'), { width: 8, height: 12 });
+      const g = c.getContext('2d', { willReadFrequently: true });
+      g.drawImage(img, 0, 0, 8, 12);
+      const d = g.getImageData(0, 0, 8, 12).data;
+      let r = 0, gg = 0, bl = 0;
+      for (let i = 0; i < d.length; i += 4) { r += d[i]; gg += d[i + 1]; bl += d[i + 2]; }
+      const n = d.length / 4;
+      r = Math.round((r / n) * 0.8); gg = Math.round((gg / n) * 0.8); bl = Math.round((bl / n) * 0.8);
+      const light = 0.299 * r + 0.587 * gg + 0.114 * bl > 150;
+      coverTone.set(b.id, { bg: `rgb(${r},${gg},${bl})`, fg: light ? '#1B1F3B' : '#F3E9D2' });
+      const i = state.items.indexOf(b);
+      if (i >= 0) arc.refresh(i);
+    } catch { /* capa de outro site sem permissão: fica o tecido */ }
+  };
+  img.src = b.cover;
 }
 
-// Quantos livros cabem numa prateleira, para montar as fileiras com a tábua embaixo
-function perShelf() {
-  const el = $('#shelves');
-  const probe = document.createElement('div');
-  probe.style.cssText = 'position:absolute;visibility:hidden;width:var(--bw);height:var(--gap)';
-  el.append(probe);
-  const bw = probe.getBoundingClientRect().width;
-  const gap = probe.getBoundingClientRect().height;
-  probe.remove();
-  const inner = el.clientWidth - 2 * parseFloat(getComputedStyle(document.documentElement).fontSize) * 1.2;
-  return Math.max(2, Math.floor((inner + gap) / (bw + gap)));
+// ---------- a estante curva ----------
+const arc = createArc($('#arc'), {
+  renderSpine: spineHTML,
+  renderCover: arcCoverHTML,
+  onChange: (i, dir) => caption(i, dir),
+  onOpen: (b, el) => openBook(b.id, el),
+});
+$('#arc-prev').addEventListener('click', () => arc.step(-1));
+$('#arc-next').addEventListener('click', () => arc.step(1));
+$('#cap-open').addEventListener('click', () => { const b = state.items[arc.index]; if (b) openBook(b.id, arc.coverOf(arc.index)); });
+$('#ruler').addEventListener('click', (e) => {
+  const r = e.currentTarget.getBoundingClientRect();
+  arc.go(((e.clientX - r.left) / r.width) * (state.items.length - 1));
+});
+
+// a legenda troca deslizando dentro de uma máscara, na direção em que a estante andou
+function swap(el, html, dir) {
+  const old = [...el.children];
+  const span = document.createElement('p');
+  span.className = el.dataset.cls;
+  span.innerHTML = html;
+  el.append(span);
+  if (reduceMotion || !dir) { old.forEach((o) => o.remove()); return; }
+  const opts = { duration: 650, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'both' };
+  span.animate([{ transform: `translateY(${dir * 105}%)` }, { transform: 'none' }], opts);
+  old.forEach((o) => o.animate([{ transform: getComputedStyle(o).transform === 'none' ? 'none' : getComputedStyle(o).transform }, { transform: `translateY(${-dir * 105}%)` }], opts).finished.then(() => o.remove()));
+}
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+function caption(i, dir) {
+  const b = state.items[i];
+  if (!b) return;
+  const kind = b.kind === 'digital' ? (b.status === 'sumiu' ? 'arquivo sumiu da pasta' : `digital, ${esc((b.file_type || 'arquivo').toUpperCase())}`) : 'de papel';
+  const meta = [b.year, (b.subjects || '').split(/[;,]/)[0].trim(), kind].filter(Boolean).map(esc).join(' — ');
+  const exact = state.exact.includes(b.id) ? '<b>É este.</b> ' : '';
+  swap($('#cap-t'), esc(b.title), dir);
+  swap($('#cap-a'), esc(firstAuthor(b) || 'Autor não informado'), dir);
+  swap($('#cap-m'), b.motivo ? `<span class="cap-why">${esc(b.motivo)}</span>` : `${exact}${meta}`, dir);
+  $('#arc-prev').disabled = i <= 0;
+  $('#arc-next').disabled = i >= state.items.length - 1;
+  $('#cap-open').setAttribute('aria-label', `Ver a ficha de ${b.title}`);
+  for (let k = Math.max(0, i - 6); k <= Math.min(state.items.length - 1, i + 6); k++) sampleTone(state.items[k]);
+}
+
+function ruler() {
+  const n = state.items.length;
+  const step = Math.max(1, Math.ceil(n / 120));
+  let html = '';
+  for (let i = 0; i < n; i += step) html += `<i class="${i % (step * 5) === 0 ? 'major' : ''}" style="left:${n > 1 ? (i / (n - 1)) * 100 : 0}%"></i>`;
+  $('#ruler-ticks').innerHTML = html;
+  $('#ruler-a').textContent = n ? '1' : '';
+  $('#ruler-b').textContent = n > 1 ? `${n} livros` : '';
 }
 
 const FIELD_NAMES = { titulo: 'título', autor: 'autor', assunto: 'assunto', editora: 'editora', isbn: 'ISBN' };
 const plain = (s) => String(s || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 const nLivros = (n) => (n === 1 ? '1 livro' : `${n} livros`);
 
-// A frase que responde: você tem ou não tem?
 function answer() {
   const { q, field, total, exact, items } = state;
   const box = $('#answer');
@@ -107,7 +181,7 @@ function answer() {
   let tone = 'yes';
   if (!q) {
     tone = 'all';
-    line = state.kind ? '' : total ? `Sua estante tem ${nLivros(total)}.` : '';
+    line = '';
   } else if (!total) {
     tone = 'no';
     line = field === 'isbn' ? 'Esse ISBN não está na sua estante.' : field ? `Você não tem nenhum livro com ${FIELD_NAMES[field] === 'editora' ? 'a editora' : 'o ' + FIELD_NAMES[field]} “${q}”.` : `Você não tem nenhum livro com “${q}”.`;
@@ -132,22 +206,33 @@ function answer() {
     line = `Achei ${nLivros(total)} com “${q}”.`;
   }
   box.className = `answer ${tone}`;
+  document.body.classList.toggle('answer-on', Boolean(line));
   $('#answer-line').textContent = line;
   $('#answer-sub').textContent = sub;
-  $('#result-count').textContent = line;
+  $('#result-count').textContent = line || (total ? `Sua estante tem ${nLivros(total)}.` : '');
 }
 
+function setShow(mode) {
+  state.show = mode;
+  localStorage.setItem('achebook-show', mode);
+  $$('.view-btn').forEach((v) => { const on = v.dataset.show === mode; v.classList.toggle('is-on', on); v.setAttribute('aria-checked', on); });
+  renderShelves();
+}
+$$('.view-btn').forEach((v) => v.addEventListener('click', () => setShow(v.dataset.show)));
+
 function renderShelves() {
-  const shelves = $('#shelves');
-  const n = perShelf();
-  state.perShelf = n;
-  let html = '';
-  for (let i = 0; i < state.items.length; i += n) {
-    const row = state.items.slice(i, i + n);
-    html += `<div class="shelf${row.length === n ? ' full' : ''}"><div class="shelf-books">${row.map(bookCard).join('')}</div><div class="plank" aria-hidden="true"></div><div class="shelf-caps">${row.map(bookCaption).join('')}</div></div>`;
+  const view = $('.view[data-view=biblioteca]');
+  const grid = state.show === 'grade';
+  view.classList.toggle('lib-grid', grid);
+  view.classList.toggle('lib-empty', !state.items.length);
+  $('#shelves').hidden = !grid;
+  if (grid) $('#shelves').innerHTML = state.items.map(bookCard).join('');
+  else {
+    ['#cap-t', '#cap-a', '#cap-m'].forEach((id) => { $(id).innerHTML = ''; });
+    arc.setItems(state.items, 0);
+    ruler();
   }
-  shelves.innerHTML = html;
-  $('#more').hidden = state.why || state.items.length >= state.total;
+  $('#more').hidden = Boolean(state.why) || state.items.length >= state.total;
   const empty = $('#empty');
   empty.hidden = state.items.length > 0;
   if (!state.items.length) {
@@ -157,12 +242,11 @@ function renderShelves() {
         : '<h2>Nenhum livro neste filtro.</h2><p>Escolha Todos para ver a estante inteira.</p>';
       empty.hidden = !empty.innerHTML;
     } else {
-      empty.innerHTML = '<h2>A estante ainda está vazia.</h2><p>Traga a planilha dos livros de papel e a pasta dos digitais, ou cadastre um livro agora.</p><div class="row"><button class="btn brass" data-go="importar">Trazer meus livros</button><button class="btn ghost" data-go="novo">Adicionar um livro</button></div>';
+      empty.innerHTML = '<h2>A estante ainda está vazia.</h2><p>Traga a planilha dos livros de papel e a pasta dos digitais, ou cadastre um livro agora.</p><div class="row"><button class="btn ink" data-go="importar">Trazer meus livros</button><button class="btn ghost" data-go="novo">Adicionar um livro</button></div>';
     }
   }
   if (!state.why) answer();
 }
-new ResizeObserver(() => { if (state.items.length && perShelf() !== state.perShelf) renderShelves(); }).observe($('#shelves'));
 
 $('#empty').addEventListener('click', (e) => {
   const go = e.target.closest('[data-go]')?.dataset.go;
@@ -221,7 +305,15 @@ const PLACEHOLDERS = {
   editora: 'A editora, como “Mundo Cristão”',
   isbn: 'Os números do ISBN, com ou sem traços',
 };
-const HINT = 'Autor, assunto e editora mostram todos os livros que você tem deles. Título e ISBN dizem se você tem aquele livro.';
+const HINTS = {
+  '': '',
+  titulo: 'Diz se você tem este livro.',
+  autor: 'Mostra todos os livros que você tem dele.',
+  assunto: 'Mostra todos os livros sobre o assunto.',
+  editora: 'Mostra todos os livros da editora.',
+  isbn: 'Diz se você tem este livro, pelo código.',
+};
+const HINT = () => HINTS[state.field] || '';
 function pickField(field) {
   const ai = field === 'ia';
   $$('.field').forEach((f) => { const on = f.dataset.field === field; f.classList.toggle('is-on', on); f.setAttribute('aria-selected', on); });
@@ -230,6 +322,7 @@ function pickField(field) {
   state.field = field;
   $('#q').placeholder = PLACEHOLDERS[field];
   $('#q').inputMode = field === 'isbn' ? 'numeric' : 'text';
+  $('#seek-hint').textContent = HINT();
   $('#q').focus();
   refresh();
 }
@@ -238,7 +331,7 @@ function setAIMode(on) {
   $('.seek-box').classList.toggle('ai-on', on);
   $('#seek-go').hidden = !on;
   $('#q').placeholder = on ? 'Conte do que o livro fala: “aquele livro antigo de um monge sobre seguir Jesus”' : PLACEHOLDERS[state.field];
-  $('#seek-hint').textContent = on ? `Escreva do jeito que você lembra e aperte Procurar. Quem procura é a IA (${AI_NAME()}).` : HINT;
+  $('#seek-hint').textContent = on ? `Escreva do jeito que você lembra e aperte Procurar. Quem procura é a IA (${AI_NAME()}).` : HINT();
   $('#q').focus();
   if (on) { $('#answer-line').textContent = ''; $('#answer-sub').textContent = ''; }
 }
@@ -278,7 +371,7 @@ function fact(label, value) { return value ? `<div><dt>${label}</dt><dd>${esc(va
 function fmtIsbn(i) { return i && i.length === 13 ? `${i.slice(0, 3)}-${i.slice(3, 5)}-${i.slice(5, 9)}-${i.slice(9, 12)}-${i.slice(12)}` : i; }
 function fmtSize(n) { return n ? (n > 1048576 ? `${(n / 1048576).toFixed(1).replace('.', ',')} MB` : `${Math.max(1, Math.round(n / 1024))} KB`) : ''; }
 
-async function openBook(id) {
+async function openBook(id, fromEl = null) {
   const b = await api(`/api/books/${id}`);
   const dlg = $('#sheet');
   const where = b.kind === 'digital'
@@ -288,39 +381,60 @@ async function openBook(id) {
   const phys = [b.edition ? `${b.edition} edição` : '', b.pages ? `${b.pages} páginas` : '', b.volume ? `volume ${b.volume}` : ''].filter(Boolean).join(', ');
   const canOpen = b.kind === 'digital' && b.file_path && b.status !== 'sumiu';
   const browserOk = ['pdf', 'txt'].includes(b.file_type);
+  const line = (html) => (html ? `<div class="line"><div>${html}</div></div>` : '');
   $('#sheet-body').innerHTML = `
-    <button class="icon-btn close-x" data-close aria-label="Fechar">✕</button>
+    <button class="close-x" data-close>Fechar</button>
+    <span class="sheet-brand">acheBook</span>
     <div class="detail">
+      <div class="detail-text">
+        ${line(`<h2 id="sheet-title">${esc(b.title)}</h2>`)}
+        ${b.subtitle ? line(`<p class="sub">${esc(b.subtitle)}</p>`) : ''}
+        ${line(`<p class="by">${b.authors ? `de <strong>${esc(firstAuthor(b))}</strong>` : 'Autor não informado'}${b.contributors ? `, com ${esc(b.contributors)}` : ''}</p>`)}
+        ${line(where)}
+        ${line(`<dl class="facts">${fact('Publicação', pub)}${fact('Descrição física', phys)}${fact('ISBN', fmtIsbn(b.isbn))}${fact('Assuntos', b.subjects)}</dl>`)}
+        ${b.description ? line(`<p class="synopsis">${esc(b.description)}</p>`) : ''}
+        ${b.notes ? line(`<p class="notes">${esc(b.notes)}</p>`) : ''}
+        ${line(`<div class="detail-actions">
+          ${canOpen ? (browserOk ? `<a class="btn ink" href="/api/books/${b.id}/file" target="_blank" rel="noopener">Abrir o livro</a>` : `<button class="btn ink" data-act="open">Abrir o livro</button>`) : ''}
+          ${canOpen ? '<button class="btn ghost" data-act="reveal">Mostrar na pasta</button>' : ''}
+          <button class="btn ghost" data-act="fav" aria-pressed="${Boolean(b.favorite)}">${b.favorite ? '★ Favorito' : '☆ Favoritar'}</button>
+          <button class="btn ghost" data-act="edit">Editar</button>
+          <button class="btn ghost" data-act="enrich">Completar pela internet</button>
+          <button class="btn danger" data-act="delete">Excluir</button>
+        </div>`)}
+      </div>
       <div class="detail-cover">
         ${coverHTML(b)}
         <div class="cover-actions">
           <label class="btn ghost small">Trocar capa<input type="file" accept="image/*" capture="environment" hidden data-cover-file></label>
         </div>
       </div>
-      <div>
-        <h2 id="sheet-title">${esc(b.title)}</h2>
-        ${b.subtitle ? `<p class="sub">${esc(b.subtitle)}</p>` : ''}
-        <p class="by">${b.authors ? `de <strong>${esc(firstAuthor(b))}</strong>` : 'Autor não informado'}${b.contributors ? `, com ${esc(b.contributors)}` : ''}</p>
-        ${where}
-        <dl class="facts">
-          ${fact('Publicação', pub)}${fact('Descrição física', phys)}${fact('ISBN', fmtIsbn(b.isbn))}${fact('Assuntos', b.subjects)}
-        </dl>
-        ${b.description ? `<p class="synopsis">${esc(b.description)}</p>` : ''}
-        ${b.notes ? `<p class="notes">${esc(b.notes)}</p>` : ''}
-        <div class="detail-actions">
-          ${canOpen ? (browserOk ? `<a class="btn brass" href="/api/books/${b.id}/file" target="_blank" rel="noopener">Abrir o livro</a>` : `<button class="btn brass" data-act="open">Abrir o livro</button>`) : ''}
-          ${canOpen ? '<button class="btn ghost" data-act="reveal">Mostrar na pasta</button>' : ''}
-          <button class="btn ghost" data-act="fav" aria-pressed="${Boolean(b.favorite)}">${b.favorite ? '★ Favorito' : '☆ Favoritar'}</button>
-          <button class="btn ghost" data-act="edit">Editar</button>
-          <button class="btn ghost" data-act="enrich">Completar pela internet</button>
-          <span class="spacer"></span>
-          <button class="btn danger" data-act="delete">Excluir</button>
-        </div>
-      </div>
     </div>`;
   dlg.dataset.id = b.id;
-  if (!dlg.open) dlg.showModal();
+  const wasOpen = dlg.open;
+  if (!wasOpen) dlg.showModal();
+  dlg.scrollTop = 0;
+  if (wasOpen || reduceMotion) return;
+  // a folha cresce a partir da capa
+  const from = fromEl || $(`.book[data-id="${b.id}"] .art`);
+  const r = from?.getBoundingClientRect();
+  const start = r && r.width ? `inset(${r.top}px ${innerWidth - r.right}px ${innerHeight - r.bottom}px ${r.left}px round 3px)` : 'inset(50% 50% 50% 50% round 3px)';
+  dlg._from = from;
+  dlg.animate([{ clipPath: start }, { clipPath: 'inset(0 0 0 0 round 0)' }], { duration: 1050, easing: 'cubic-bezier(.76,0,.18,1)' });
+  $$('.line > div', dlg).forEach((el, i) => el.animate([{ transform: 'translateY(110%)' }, { transform: 'none' }], { duration: 900, delay: 620 + i * 75, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' }));
+  $('.detail-cover', dlg).animate([{ clipPath: 'inset(100% 0 0 0)' }, { clipPath: 'inset(0 0 0 0)' }], { duration: 1100, delay: 520, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' });
 }
+
+function closeSheet() {
+  const dlg = $('#sheet');
+  if (!dlg.open) return;
+  const from = dlg._from?.isConnected ? dlg._from : null;
+  const r = from?.getBoundingClientRect();
+  if (reduceMotion || !r || !r.width) { dlg.close(); return; }
+  dlg.animate([{ clipPath: 'inset(0 0 0 0 round 0)' }, { clipPath: `inset(${r.top}px ${innerWidth - r.right}px ${innerHeight - r.bottom}px ${r.left}px round 3px)` }], { duration: 850, easing: 'cubic-bezier(.76,0,.18,1)', fill: 'forwards' })
+    .finished.then((a) => { dlg.close(); a.cancel(); });
+}
+$('#sheet').addEventListener('cancel', (e) => { e.preventDefault(); closeSheet(); });
 
 $('#shelves').addEventListener('click', (e) => {
   const card = e.target.closest('.book');
@@ -329,7 +443,7 @@ $('#shelves').addEventListener('click', (e) => {
 
 $('#sheet').addEventListener('click', async (e) => {
   const dlg = $('#sheet');
-  if (e.target === dlg || e.target.closest('[data-close]')) return dlg.close();
+  if (e.target.closest('[data-close]')) return closeSheet();
   const act = e.target.closest('[data-act]')?.dataset.act;
   if (!act) return;
   const id = dlg.dataset.id;
@@ -510,8 +624,14 @@ async function loadFolder(path) {
     const r = await api(`/api/folders${path ? `?path=${encodeURIComponent(path)}` : ''}`);
     currentFolder = r.path;
     $('#picker-path').textContent = r.path || 'Comece por um destes lugares';
-    const up = r.parent || r.path ? `<li><button data-path="${esc(r.parent || '')}">⬑ Voltar</button></li>` : '';
-    $('#picker-list').innerHTML = up + r.dirs.map((d) => `<li><button data-path="${esc(d.path)}">📁 ${esc(d.name)}</button></li>`).join('');
+    const folder = '<span class="folder" aria-hidden="true"><span class="back"></span><span class="paper"></span><span class="paper p2"></span><span class="glass"></span></span>';
+    const up = r.parent || r.path ? `<li class="up"><button data-path="${esc(r.parent || '')}">${folder}Voltar</button></li>` : '';
+    $('#picker-list').innerHTML = up + r.dirs.map((d) => {
+      const parts = d.name.split(/[\\/]/).filter(Boolean);
+      const isPath = parts.length > 1;
+      const label = parts.length === 1 && /^[A-Za-z]:$/.test(parts[0]) ? `Disco ${parts[0]}` : parts.pop() || d.name;
+      return `<li><button data-path="${esc(d.path)}" title="${esc(d.path)}">${folder}<span class="folder-name">${esc(label)}</span>${isPath ? `<small class="folder-path">${esc(d.path)}</small>` : ''}</button></li>`;
+    }).join('');
     $('#picker-count').textContent = r.path ? (r.books ? `${r.books} ${r.books === 1 ? 'livro' : 'livros'} nesta pasta (fora as subpastas)` : 'Os livros das subpastas também entram.') : '';
     $('#scan').disabled = !r.path;
   } catch (err) { toast(err.message); }
@@ -625,7 +745,13 @@ $('#enrich-all').addEventListener('click', async () => {
 
 // Atalho: "/" vai para a busca
 document.addEventListener('keydown', (e) => {
-  if (e.key === '/' && !e.target.closest('input, textarea, select, dialog')) { e.preventDefault(); $('#q').focus(); }
+  const el = e.target instanceof Element ? e.target : document.body;
+  const typing = el.closest('input, textarea, select, dialog');
+  const onShelf = !typing && state.show !== 'grade' && $('.view[data-view=biblioteca]').classList.contains('is-on');
+  if (onShelf && e.key === 'ArrowLeft') { e.preventDefault(); arc.step(-1); return; }
+  if (onShelf && e.key === 'ArrowRight') { e.preventDefault(); arc.step(1); return; }
+  if (onShelf && e.key === 'Enter' && !el.closest('button, a')) { const b = state.items[arc.index]; if (b) openBook(b.id, arc.coverOf(arc.index)); return; }
+  if (e.key === '/' && !typing) { e.preventDefault(); $('#q').focus(); }
 });
 
 // ---------- início ----------
