@@ -7,7 +7,9 @@ param([switch]$ComChave)
 $ErrorActionPreference = 'Stop'
 $raiz = Split-Path -Parent $PSScriptRoot
 $dist = Join-Path $raiz 'dist'
-$pac = Join-Path $dist 'acheBook'
+New-Item -ItemType Directory -Force $dist | Out-Null
+# monta numa pasta temporária (fora do OneDrive, que travaria os arquivos enquanto sincroniza)
+$pac = Join-Path $env:TEMP 'acheBook-pacote\acheBook'
 if (Test-Path $pac) { Remove-Item $pac -Recurse -Force }
 New-Item -ItemType Directory -Force (Join-Path $pac 'app'), (Join-Path $pac 'runtime') | Out-Null
 
@@ -20,6 +22,8 @@ Copy-Item (Join-Path $raiz 'package.json') (Join-Path $pac 'app')
 Copy-Item (Join-Path $raiz 'server') (Join-Path $pac 'app\server') -Recurse
 robocopy (Join-Path $raiz 'public') (Join-Path $pac 'app\public') /E /XD video /NFL /NDL /NJH /NJS /NP | Out-Null
 robocopy (Join-Path $raiz 'node_modules') (Join-Path $pac 'app\node_modules') /E /NFL /NDL /NJH /NJS /NP | Out-Null
+# tira o que só serve para programar (tipos, mapas, textos): o zip fica com bem menos arquivos e extrai mais rápido
+Get-ChildItem (Join-Path $pac 'app\node_modules') -Recurse -File -Include *.map, *.ts, *.mts, *.cts, *.md, *.markdown | Remove-Item -Force
 Copy-Item (Join-Path $raiz 'pacote\*') $pac
 
 # A chave da IA só vai junto com -ComChave. Quem receber o zip recebe a chave: não mande para mais ninguém.
