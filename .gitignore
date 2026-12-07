@@ -6,3 +6,4 @@ video/public/voice/
 *.log
 video/out/
 public/video/*.mp4
+dist/

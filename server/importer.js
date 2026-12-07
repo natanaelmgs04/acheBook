@@ -191,7 +191,9 @@ export function rowsToBooks(headers, rows, mapping = mapColumns(headers)) {
 }
 
 // Grava os livros. Se já existir o mesmo livro, só preenche o que estava vazio (nunca apaga dados).
-export function saveBooks(lib, books) {
+// Com { overwrite: true } (planilha e pasta vigiadas), o que veio da fonte substitui o que está guardado;
+// campos vazios na fonte não apagam o que veio da internet (capa, sinopse).
+export function saveBooks(lib, books, { overwrite = false } = {}) {
   let created = 0, updated = 0, unchanged = 0;
   const ids = [];
   lib.db.exec('BEGIN');
@@ -200,7 +202,7 @@ export function saveBooks(lib, books) {
       const dup = lib.findDuplicate(b);
       if (dup) {
         const patch = {};
-        for (const [k, v] of Object.entries(b)) if (v !== null && v !== undefined && v !== '' && (dup[k] === null || dup[k] === '')) patch[k] = v;
+        for (const [k, v] of Object.entries(b)) if (v !== null && v !== undefined && v !== '' && (overwrite ? String(dup[k] ?? '') !== String(v) : dup[k] === null || dup[k] === '')) patch[k] = v;
         if (Object.keys(patch).length) { lib.update(dup.id, patch); updated++; } else unchanged++;
         ids.push(dup.id);
       } else {

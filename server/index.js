@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { openDb, FIELDS } from './db.js';
 import { readSheet, mapColumns, rowsToBooks, saveBooks, SYNONYMS } from './importer.js';
 import { scanFolder } from './scanner.js';
+import { createSources } from './sources.js';
 import { createEnricher, enrichBook, lookupIsbn } from './covers.js';
 import { aiAvailable, aiSearch, providerOf, warmUpAI } from './ai.js';
 import { normalizeIsbn } from './isbn.js';
@@ -21,6 +22,7 @@ fs.mkdirSync(COVERS, { recursive: true });
 
 const lib = openDb(path.join(DATA, 'achebook.db'));
 const enricher = createEnricher(lib, COVERS);
+const sources = createSources({ lib, enricher, dataDir: DATA, log: (m) => console.log(`  ${m}`) });
 const app = express();
 app.disable('x-powered-by');
 app.use(express.json({ limit: '2mb' }));
@@ -45,6 +47,7 @@ app.get('/api/config', (req, res) => {
     aiKeySaved: Boolean(savedKey()),
     aiProvider: aiAvailable(savedKey()) ? providerOf(savedKey()) : null,
     digitalFolder: lib.getSetting('digital_folder'),
+    sheetPath: lib.getSetting('sheet_path'),
     home: os.homedir(),
     synonyms: Object.keys(SYNONYMS),
     fields: FIELDS,
@@ -181,7 +184,8 @@ app.get('/api/folders', wrap(async (req, res) => {
   const dirs = entries.filter((e) => e.isDirectory() && !e.name.startsWith('.') && !e.name.startsWith('$')).map((e) => ({ name: e.name, path: path.join(dir, e.name) })).sort((a, b) => a.name.localeCompare(b.name, 'pt'));
   const books = entries.filter((e) => e.isFile() && /\.(pdf|epub|mobi|azw3?|djvu|docx?|odt|rtf|txt|cbz|cbr|fb2)$/i.test(e.name)).length;
   const parent = path.dirname(dir) === dir ? null : path.dirname(dir);
-  res.json({ path: dir, parent, dirs, books });
+  const sheets = req.query.planilhas ? entries.filter((e) => e.isFile() && /\.(xlsx|csv)$/i.test(e.name) && !e.name.startsWith('~$')).map((e) => ({ name: e.name, path: path.join(dir, e.name) })).sort((a, b) => a.name.localeCompare(b.name, 'pt')) : undefined;
+  res.json({ path: dir, parent, dirs, books, sheets });
 }));
 
 app.post('/api/import/folder', wrap(async (req, res) => {
@@ -201,6 +205,27 @@ app.post('/api/import/folder', wrap(async (req, res) => {
   }
   enricher.add(result.ids.filter((id) => { const b = lib.get(id); return !b.cover && b.file_type !== 'pdf'; }));
   res.json({ ...result, found: files.length, missing });
+}));
+
+// ---------- planilha e pasta vigiadas ----------
+app.get('/api/sources', (req, res) => res.json(sources.info()));
+app.get('/api/version', (req, res) => res.json({ version: sources.version }));
+app.post('/api/sources/sheet', wrap(async (req, res) => { await sources.setSheet(req.body.path); res.json(sources.info()); }));
+app.post('/api/sources/folder', wrap(async (req, res) => { await sources.setFolder(req.body.path); res.json(sources.info()); }));
+app.post('/api/sources/sync', wrap(async (req, res) => { await sources.syncSheet(); await sources.syncFolder(); res.json(sources.info()); }));
+app.post('/api/sheet/add', wrap(async (req, res) => {
+  try {
+    const book = await sources.addToSheet(req.body || {}, { force: Boolean(req.body?.force) });
+    res.json({ book });
+  } catch (e) {
+    if (e.duplicate) return res.status(409).json({ error: e.message, duplicate: e.duplicate });
+    throw e;
+  }
+}));
+app.post('/api/folder/add', express.raw({ type: () => true, limit: '600mb' }), wrap(async (req, res) => {
+  const h = (k) => decodeURIComponent(req.get(k) || '');
+  const book = await sources.addToFolder(req.body, { filename: h('x-filename'), title: h('x-title'), authors: h('x-authors'), year: h('x-year'), subfolder: h('x-subfolder') });
+  res.json({ book });
 }));
 
 app.get('/api/enrich/status', (req, res) => res.json(enricher.state));
@@ -245,10 +270,11 @@ app.use('/api', (req, res) => res.status(404).json({ error: 'Rota não encontrad
 
 export function start(port = PORT) {
   warmUpAI(savedKey()).catch(() => {});
+  sources.start().catch((e) => console.error(e));
   return app.listen(port, '127.0.0.1', () => {
     console.log(`\n  acheBook aberto em http://localhost:${port}\n  (feche esta janela para desligar)\n`);
   });
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) start();
-export { app, lib };
+export { app, lib, sources };

@@ -46,7 +46,7 @@ const state = { show: localStorage.getItem('achebook-show') || 'arco', q: '', fi
 function show(view) {
   $$('.view').forEach((v) => v.classList.toggle('is-on', v.dataset.view === view));
   $$('.nav-btn').forEach((b) => { const on = b.dataset.view === view; b.classList.toggle('is-on', on); if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
-  if (view === 'importar') loadFolder(null);
+  if (view === 'importar') loadSources();
   if (view === 'ajustes') loadSettings();
   if (view === 'biblioteca') refresh();
   window.scrollTo({ top: 0 });
@@ -220,7 +220,7 @@ function setShow(mode) {
 }
 $$('.view-btn').forEach((v) => v.addEventListener('click', () => setShow(v.dataset.show)));
 
-function renderShelves() {
+function renderShelves(keepId = null) {
   const view = $('.view[data-view=biblioteca]');
   const grid = state.show === 'grade';
   view.classList.toggle('lib-grid', grid);
@@ -229,7 +229,8 @@ function renderShelves() {
   if (grid) $('#shelves').innerHTML = state.items.map(bookCard).join('');
   else {
     ['#cap-t', '#cap-a', '#cap-m'].forEach((id) => { $(id).innerHTML = ''; });
-    arc.setItems(state.items, 0);
+    const at = keepId ? state.items.findIndex((b) => b.id === keepId) : -1;
+    arc.setItems(state.items, at > 0 ? at : 0);
     ruler();
   }
   $('#more').hidden = Boolean(state.why) || state.items.length >= state.total;
@@ -242,7 +243,7 @@ function renderShelves() {
         : '<h2>Nenhum livro neste filtro.</h2><p>Escolha Todos para ver a estante inteira.</p>';
       empty.hidden = !empty.innerHTML;
     } else {
-      empty.innerHTML = '<h2>A estante ainda está vazia.</h2><p>Traga a planilha dos livros de papel e a pasta dos digitais, ou cadastre um livro agora.</p><div class="row"><button class="btn ink" data-go="importar">Trazer meus livros</button><button class="btn ghost" data-go="novo">Adicionar um livro</button></div>';
+      empty.innerHTML = '<h2>A estante ainda está vazia.</h2><p>Escolha a planilha dos livros de papel e a pasta dos livros digitais. Depois disso, tudo o que mudar nelas aparece aqui sozinho.</p><div class="row"><button class="btn ink" data-go="importar">Escolher planilha e pasta</button></div>';
     }
   }
   if (!state.why) answer();
@@ -255,7 +256,8 @@ $('#empty').addEventListener('click', (e) => {
 });
 
 let reqSeq = 0;
-async function refresh({ append = false } = {}) {
+async function refresh({ append = false, keep = false } = {}) {
+  const keepId = keep && state.show !== 'grade' ? state.items[arc.index]?.id : null;
   const seq = ++reqSeq;
   if (!append) state.offset = 0;
   const params = new URLSearchParams({ limit: PAGE, offset: state.offset });
@@ -271,7 +273,7 @@ async function refresh({ append = false } = {}) {
   state.total = res.total;
   if (!append) state.exact = res.exact || [];
   state.items = append ? state.items.concat(res.items) : res.items;
-  renderShelves();
+  renderShelves(keepId);
   stats();
 }
 
@@ -398,10 +400,9 @@ async function openBook(id, fromEl = null) {
           ${canOpen ? (browserOk ? `<a class="btn ink" href="/api/books/${b.id}/file" target="_blank" rel="noopener">Abrir o livro</a>` : `<button class="btn ink" data-act="open">Abrir o livro</button>`) : ''}
           ${canOpen ? '<button class="btn ghost" data-act="reveal">Mostrar na pasta</button>' : ''}
           <button class="btn ghost" data-act="fav" aria-pressed="${Boolean(b.favorite)}">${b.favorite ? '★ Favorito' : '☆ Favoritar'}</button>
-          <button class="btn ghost" data-act="edit">Editar</button>
           <button class="btn ghost" data-act="enrich">Completar pela internet</button>
-          <button class="btn danger" data-act="delete">Excluir</button>
         </div>`)}
+        ${line(`<p class="sheet-note">${b.kind === 'digital' ? 'Este livro está na sua pasta. Para mudar o nome ou tirar o livro, mude o arquivo na pasta.' : 'Este livro está na sua planilha. Para corrigir algo ou tirar o livro, mude a linha na planilha.'}</p>`)}
       </div>
       <div class="detail-cover">
         ${coverHTML(b)}
@@ -456,23 +457,13 @@ $('#sheet').addEventListener('click', async (e) => {
       const b = await api(`/api/books/${id}`);
       await send(`/api/books/${id}`, 'PUT', { favorite: b.favorite ? 0 : 1 });
       toast(b.favorite ? 'Tirado dos favoritos.' : 'Guardado nos favoritos.');
-      openBook(id); refresh();
+      openBook(id); refresh({ keep: true });
     }
-    if (act === 'edit') { dlg.close(); openForm(await api(`/api/books/${id}`)); }
     if (act === 'enrich') {
       toast('Procurando capa e dados…');
       const r = await api(`/api/books/${id}/enrich`, { method: 'POST' });
       toast(r.found.length ? 'Pronto! Completei o que faltava.' : 'Não achei nada novo para este livro.');
-      openBook(id); refresh();
-    }
-    if (act === 'delete') {
-      const b = await api(`/api/books/${id}`);
-      if (await confirmBox(`Excluir “${b.title}” da biblioteca?${b.kind === 'digital' ? ' O arquivo continua no computador; só some do catálogo.' : ''}`)) {
-        await api(`/api/books/${id}`, { method: 'DELETE' });
-        dlg.close();
-        toast('Livro excluído.');
-        refresh();
-      }
+      openBook(id); refresh({ keep: true });
     }
   } catch (err) { toast(err.message); }
 });
@@ -496,35 +487,72 @@ async function shrinkImage(file) {
   return new Promise((r) => c.toBlob(r, 'image/jpeg', 0.86));
 }
 
-function confirmBox(text) {
+function confirmBox(text, yes = 'Excluir') {
   const d = $('#confirm');
   $('#confirm-text').textContent = text;
+  $('#confirm-yes').textContent = yes;
+  $('#confirm-yes').className = yes === 'Excluir' ? 'btn danger' : 'btn ink';
   d.showModal();
   return new Promise((r) => d.addEventListener('close', () => r(d.returnValue === 'sim'), { once: true }));
 }
 
-// ---------- formulário ----------
+// ---------- adicionar livro: vai para a planilha ou para a pasta ----------
 const form = $('#book-form');
-const FORM_FIELDS = ['isbn', 'title', 'subtitle', 'authors', 'contributors', 'publisher', 'place', 'year', 'edition', 'pages', 'volume', 'file_path', 'subjects', 'description', 'notes'];
+const FORM_FIELDS = ['isbn', 'title', 'subtitle', 'authors', 'contributors', 'publisher', 'place', 'year', 'edition', 'pages', 'volume', 'subjects', 'notes'];
+let sources = { sheet: {}, folder: {} };
+let bookFile = null;
+const baseName = (p) => String(p || '').split(/[\\/]/).pop();
 
-async function openForm(book = null) {
+function setKind(kind) {
+  form.dataset.kind = kind;
+  form.querySelector(`input[name=kind][value=${kind}]`).checked = true;
+  const dest = kind === 'fisico' ? sources.sheet.path : sources.folder.path;
+  $('#form-dest').innerHTML = kind === 'fisico'
+    ? (dest ? `Vai ganhar uma linha nova na planilha <b>${esc(baseName(dest))}</b> e aparecer na estante.` : 'Primeiro escolha a planilha dos livros em Planilha e pasta.')
+    : (dest ? `O arquivo vai ser copiado para a pasta <b>${esc(baseName(dest))}</b> e aparecer na estante.` : 'Primeiro escolha a pasta dos livros digitais em Planilha e pasta.');
+  $('#form-save').textContent = kind === 'fisico' ? 'Adicionar na planilha' : 'Copiar para a pasta';
+  $('#form-save').disabled = !dest;
+}
+
+async function openForm(kind = 'fisico') {
   form.reset();
-  form.dataset.id = book?.id || '';
-  $('#form-title').textContent = book ? 'Editar livro' : 'Adicionar livro';
-  $('#form-save').textContent = book ? 'Salvar alterações' : 'Salvar livro';
+  bookFile = null;
+  showFile();
   $('#form-error').textContent = '';
   $('#isbn-msg').textContent = '';
-  for (const f of FORM_FIELDS) form.elements[f].value = book?.[f] ?? '';
-  if (book?.isbn) form.elements.isbn.value = fmtIsbn(book.isbn);
-  const kind = book?.kind || 'fisico';
-  form.querySelector(`input[name=kind][value=${kind}]`).checked = true;
-  form.dataset.kind = kind;
+  sources = await api('/api/sources').catch(() => sources);
+  $('#subfolder').innerHTML = `<option value="">Direto na pasta, sem assunto</option>${(sources.folder.subfolders || []).map((f) => `<option>${esc(f)}</option>`).join('')}`;
+  setKind(kind);
   $('#form-dlg').showModal();
-  form.elements[book ? 'title' : 'isbn'].focus();
+  form.elements[kind === 'fisico' ? 'isbn' : 'title'].focus();
 }
 $('#add-book').addEventListener('click', () => openForm());
-form.addEventListener('change', (e) => { if (e.target.name === 'kind') form.dataset.kind = e.target.value; });
+form.addEventListener('change', (e) => { if (e.target.name === 'kind') setKind(e.target.value); });
 $('#form-dlg').addEventListener('click', (e) => { if (e.target === e.currentTarget || e.target.closest('[data-close]')) $('#form-dlg').close(); });
+
+function showFile() {
+  $('#file-drop').classList.toggle('has-file', Boolean(bookFile));
+  $('#file-name').textContent = bookFile ? bookFile.name : 'Solte o arquivo do livro aqui';
+  $('#file-sub').textContent = bookFile ? `${(bookFile.size / 1048576).toFixed(1).replace('.', ',')} MB. Clique para trocar.` : 'ou clique para escolher (PDF, EPUB e outros)';
+}
+function pickFile(f) {
+  if (!f) return;
+  bookFile = f;
+  showFile();
+  // o nome do arquivo costuma dizer título e autor: "Autor - Título (Ano).pdf"
+  if (!form.elements.title.value) {
+    let base = f.name.replace(/\.[^.]+$/, '').replace(/_+/g, ' ').trim();
+    const y = base.match(/[([]\s*(1[4-9]\d\d|20\d\d)\s*[)\]]/);
+    if (y) { form.elements.year.value ||= y[1]; base = base.replace(y[0], '').trim(); }
+    const parts = base.split(/\s+[-–—]\s+/);
+    if (parts.length >= 2 && parts[0].split(' ').length <= 5) { form.elements.authors.value ||= parts[0]; form.elements.title.value = parts.slice(1).join(' - '); } else form.elements.title.value = base;
+  }
+}
+$('#book-file').addEventListener('change', (e) => pickFile(e.target.files[0]));
+const fileDrop = $('#file-drop');
+['dragenter', 'dragover'].forEach((ev) => fileDrop.addEventListener(ev, (e) => { e.preventDefault(); fileDrop.classList.add('over'); }));
+['dragleave', 'drop'].forEach((ev) => fileDrop.addEventListener(ev, (e) => { e.preventDefault(); fileDrop.classList.remove('over'); }));
+fileDrop.addEventListener('drop', (e) => pickFile(e.dataTransfer.files[0]));
 
 $('#isbn-fill').addEventListener('click', async () => {
   const isbn = form.elements.isbn.value.trim();
@@ -534,127 +562,166 @@ $('#isbn-fill').addEventListener('click', async () => {
   try {
     const info = await api(`/api/lookup/isbn/${encodeURIComponent(isbn)}`);
     let n = 0;
-    for (const f of ['title', 'subtitle', 'authors', 'publisher', 'place', 'year', 'pages', 'subjects', 'description']) {
+    for (const f of ['title', 'subtitle', 'authors', 'publisher', 'place', 'year', 'pages', 'subjects']) {
       if (info[f] && !form.elements[f].value) { form.elements[f].value = info[f]; n++; }
     }
     msg.textContent = n ? `Achei! Preenchi ${n} ${n === 1 ? 'campo' : 'campos'}. Confira e salve.` : 'Achei o livro, mas os campos já estavam preenchidos.';
   } catch (err) { msg.textContent = err.message; }
 });
 
+let ownChange = 0;
 form.addEventListener('submit', async (e) => {
   e.preventDefault();
-  const data = { kind: form.dataset.kind };
+  const kind = form.dataset.kind;
+  const data = {};
   for (const f of FORM_FIELDS) data[f] = form.elements[f].value.trim();
-  if (!data.title) { $('#form-error').textContent = 'Escreva pelo menos o título do livro.'; form.elements.title.focus(); return; }
+  const err = $('#form-error');
+  err.textContent = '';
+  if (kind === 'digital' && !bookFile) { err.textContent = 'Escolha o arquivo do livro.'; return; }
+  if (!data.title) { err.textContent = 'Escreva pelo menos o título do livro.'; form.elements.title.focus(); return; }
+  const btn = $('#form-save');
+  const label = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = kind === 'fisico' ? 'Gravando na planilha…' : 'Copiando o arquivo…';
   try {
-    const id = form.dataset.id;
-    const saved = id ? await send(`/api/books/${id}`, 'PUT', data) : await send('/api/books', 'POST', data);
+    let r;
+    if (kind === 'fisico') {
+      r = await fetch('/api/sheet/add', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }).then(async (x) => ({ status: x.status, ...(await x.json()) }));
+      if (r.status === 409 && r.duplicate) {
+        if (!(await confirmBox(`${r.error} Quer adicionar outro exemplar mesmo assim?`, 'Adicionar mesmo assim'))) return;
+        r = await send('/api/sheet/add', 'POST', { ...data, force: true });
+      } else if (r.error) throw new Error(r.error);
+    } else {
+      const enc = encodeURIComponent;
+      r = await api('/api/folder/add', { method: 'POST', body: bookFile, headers: { 'x-filename': enc(bookFile.name), 'x-title': enc(data.title), 'x-authors': enc(data.authors), 'x-year': enc(data.year), 'x-subfolder': enc(form.elements.subfolder.value) } });
+    }
+    ownChange = Date.now();
     $('#form-dlg').close();
-    toast(id ? 'Alterações salvas.' : `“${saved.title}” entrou na biblioteca.`);
-    refresh();
-    if (!id) setTimeout(() => refresh(), 4000); // a capa costuma chegar logo depois
-  } catch (err) { $('#form-error').textContent = err.message; }
+    toast(kind === 'fisico' ? `“${data.title}” entrou na planilha e na estante.` : `“${data.title}” foi para a pasta e para a estante.`);
+    await afterChange();
+    if (r.book?.id) openBook(r.book.id);
+    if (kind === 'digital') pdfCovers();
+    setTimeout(() => refresh(), 4000); // a capa costuma chegar logo depois
+  } catch (ex) { err.textContent = ex.message; }
+  finally { btn.disabled = false; btn.textContent = label; }
 });
 
-// ---------- importar planilha ----------
-const FIELD_LABELS = {
-  '': '— ignorar —', title: 'Título (ou título: subtítulo)', subtitle: 'Subtítulo', authors: 'Autoria', contributors: 'Coautores, tradutores…',
-  publisher: 'Editora', place: 'Cidade', year: 'Ano', edition: 'Edição', pages: 'Páginas', volume: 'Volume ou tomo', isbn: 'ISBN',
-  subjects: 'Assuntos', description: 'Sinopse', notes: 'Anotações', language: 'Idioma',
-  pub: 'Dados de publicação (editora, cidade, ano)', fisica: 'Descrição física (edição, páginas, volume)',
-};
-let preview = null;
-
-async function uploadSheet(file) {
-  const box = $('#sheet-preview');
-  box.hidden = false;
-  box.innerHTML = '<p>Lendo a planilha…</p>';
-  try {
-    preview = await api('/api/import/sheet/preview', { method: 'POST', body: file, headers: { 'x-filename': encodeURIComponent(file.name) } });
-    renderPreview();
-  } catch (err) { box.innerHTML = `<div class="result-box err">${esc(err.message)}</div>`; }
+// ---------- planilha e pasta ----------
+const hhmm = (iso) => (iso ? new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '');
+async function loadSources() {
+  sources = await api('/api/sources').catch(() => sources);
+  const line = (src, noun, empty) => {
+    if (!src.path) return { cls: '', html: empty };
+    if (src.error) return { cls: 'err', html: `<span class="live"></span>${esc(src.error)}` };
+    return { cls: '', html: `<span class="live"></span><b>${esc(baseName(src.path))}</b><small class="src-path">${esc(src.path)}</small>${src.count} ${src.count === 1 ? noun[0] : noun[1]} na estante${src.at ? `, conferido às ${hhmm(src.at)}` : ''}. Mudou lá, muda aqui.` };
+  };
+  const a = line(sources.sheet, ['livro de papel', 'livros de papel'], 'Nenhuma planilha escolhida ainda. Clique em Escolher a planilha.');
+  const b = line(sources.folder, ['livro digital', 'livros digitais'], 'Nenhuma pasta escolhida ainda. Clique em Escolher a pasta.');
+  $('#sheet-status').className = `src-status ${a.cls}`; $('#sheet-status').innerHTML = a.html;
+  $('#folder-status').className = `src-status ${b.cls}`; $('#folder-status').innerHTML = b.html;
+  const none = !sources.sheet.path && !sources.folder.path;
+  $('#h-imp').textContent = none ? 'Onde estão seus livros?' : 'Planilha e pasta';
+  $('#imp-lead').textContent = none
+    ? 'Escolha a planilha dos livros de papel e a pasta dos livros digitais. É só uma vez: depois, o que mudar nelas aparece na estante sozinho.'
+    : 'Os livros de papel vêm da sua planilha e os digitais, da sua pasta. O acheBook fica de olho nas duas: o que mudar lá aparece na estante sozinho.';
+  $('[data-pick=sheet]').textContent = sources.sheet.path ? 'Trocar de planilha' : 'Escolher a planilha';
+  $('[data-pick=folder]').textContent = sources.folder.path ? 'Trocar de pasta' : 'Escolher a pasta';
 }
+$('#src-sheet').addEventListener('click', (e) => { if (e.target.closest('[data-add]')) openForm('fisico'); if (e.target.closest('[data-pick]')) openPicker('sheet'); });
+$('#src-folder').addEventListener('click', (e) => { if (e.target.closest('[data-add]')) openForm('digital'); if (e.target.closest('[data-pick]')) openPicker('folder'); });
 
-function renderPreview() {
-  const p = preview;
-  const opts = (sel) => Object.entries(FIELD_LABELS).map(([v, l]) => `<option value="${v}" ${sel === v ? 'selected' : ''}>${l}</option>`).join('');
-  $('#sheet-preview').innerHTML = `
-    <h3>${esc(p.filename)}: ${p.total} ${p.total === 1 ? 'livro' : 'livros'}</h3>
-    <p>Confira se cada coluna foi entendida certo. Se não, troque na lista.</p>
-    <table class="map-table"><thead><tr><th>Coluna da planilha</th><th>O acheBook entende como</th></tr></thead><tbody>
-      ${p.headers.map((h, i) => `<tr><td>${esc(h || `(coluna ${i + 1})`)}</td><td><select data-col="${i}">${opts(p.mapping[i] || '')}</select></td></tr>`).join('')}
-    </tbody></table>
-    <p><strong>Prévia</strong></p>
-    <div class="sample">${p.sample.map((b) => `<div class="sample-card"><b>${esc(b.title)}${b.subtitle ? ': ' + esc(b.subtitle) : ''}</b>${esc(b.authors || '')}<br>${esc([b.publisher, b.place, b.year].filter(Boolean).join(', '))}<br>${b.isbn ? 'ISBN ' + esc(fmtIsbn(b.isbn)) : '<span style="color:var(--ink-faint)">sem ISBN</span>'}</div>`).join('')}</div>
-    ${p.warningCount ? `<p class="warn">${p.warningCount} ${p.warningCount === 1 ? 'aviso' : 'avisos'}: ${esc(p.warnings.slice(0, 3).join(' '))}${p.warningCount > 3 ? '…' : ''}</p>` : ''}
-    <div class="row"><button class="btn coral" id="sheet-commit">Importar ${p.total} ${p.total === 1 ? 'livro' : 'livros'}</button><button class="btn ghost" id="sheet-cancel">Cancelar</button></div>`;
-}
-
-$('#sheet-preview').addEventListener('change', (e) => {
-  const sel = e.target.closest('select[data-col]');
-  if (!sel) return;
-  const col = sel.dataset.col;
-  if (sel.value) for (const [k, v] of Object.entries(preview.mapping)) if (v === sel.value && k !== col) delete preview.mapping[k];
-  if (sel.value) preview.mapping[col] = sel.value; else delete preview.mapping[col];
-  renderPreview();
-});
-$('#sheet-preview').addEventListener('click', async (e) => {
-  if (e.target.id === 'sheet-cancel') { $('#sheet-preview').hidden = true; preview = null; }
-  if (e.target.id === 'sheet-commit') {
-    e.target.disabled = true;
-    e.target.textContent = 'Importando…';
-    try {
-      const r = await send('/api/import/sheet/commit', 'POST', { token: preview.token, mapping: preview.mapping });
-      $('#sheet-preview').innerHTML = `<div class="result-box"><strong>Pronto!</strong> ${r.created} ${r.created === 1 ? 'livro novo' : 'livros novos'}${r.updated ? `, ${r.updated} completados` : ''}${r.unchanged ? `, ${r.unchanged} já estavam iguais` : ''}. As capas estão sendo buscadas na internet.</div>`;
-      watchCovers();
-      stats();
-    } catch (err) { toast(err.message); e.target.disabled = false; }
-  }
-});
-$('#sheet-file').addEventListener('change', (e) => e.target.files[0] && uploadSheet(e.target.files[0]));
-const drop = $('#drop');
-['dragenter', 'dragover'].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add('over'); }));
-['dragleave', 'drop'].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.remove('over'); }));
-drop.addEventListener('drop', (e) => e.dataTransfer.files[0] && uploadSheet(e.dataTransfer.files[0]));
-
-// ---------- importar pasta ----------
+let pickMode = 'sheet';
 let currentFolder = null;
+function openPicker(mode) {
+  pickMode = mode;
+  $('#picker').hidden = false;
+  $('#picker-title').textContent = mode === 'sheet' ? 'Onde está a planilha?' : 'Qual é a pasta dos livros digitais?';
+  const cur = mode === 'sheet' ? sources.sheet.path : sources.folder.path;
+  loadFolder(cur ? (mode === 'sheet' ? cur.replace(/[\\/][^\\/]+$/, '') : cur) : null);
+  $('#picker').scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
+}
+$('#picker-close').addEventListener('click', () => { $('#picker').hidden = true; });
+
 async function loadFolder(path) {
   try {
-    const r = await api(`/api/folders${path ? `?path=${encodeURIComponent(path)}` : ''}`);
+    const r = await api(`/api/folders?planilhas=${pickMode === 'sheet' ? 1 : ''}${path ? `&path=${encodeURIComponent(path)}` : ''}`);
     currentFolder = r.path;
     $('#picker-path').textContent = r.path || 'Comece por um destes lugares';
     const folder = '<span class="folder" aria-hidden="true"><span class="back"></span><span class="paper"></span><span class="paper p2"></span><span class="glass"></span></span>';
     const up = r.parent || r.path ? `<li class="up"><button data-path="${esc(r.parent || '')}">${folder}Voltar</button></li>` : '';
-    $('#picker-list').innerHTML = up + r.dirs.map((d) => {
+    const files = (r.sheets || []).map((f) => `<li class="is-file${f.path === sources.sheet.path ? ' is-on' : ''}"><button data-file="${esc(f.path)}" title="${esc(f.path)}"><span class="doc" aria-hidden="true"></span><span class="folder-name">${esc(f.name)}</span></button></li>`).join('');
+    $('#picker-list').innerHTML = up + files + r.dirs.map((d) => {
       const parts = d.name.split(/[\\/]/).filter(Boolean);
       const isPath = parts.length > 1;
       const label = parts.length === 1 && /^[A-Za-z]:$/.test(parts[0]) ? `Disco ${parts[0]}` : parts.pop() || d.name;
       return `<li><button data-path="${esc(d.path)}" title="${esc(d.path)}">${folder}<span class="folder-name">${esc(label)}</span>${isPath ? `<small class="folder-path">${esc(d.path)}</small>` : ''}</button></li>`;
     }).join('');
-    $('#picker-count').textContent = r.path ? (r.books ? `${r.books} ${r.books === 1 ? 'livro' : 'livros'} nesta pasta (fora as subpastas)` : 'Os livros das subpastas também entram.') : '';
-    $('#scan').disabled = !r.path;
+    $('#picker-count').textContent = pickMode === 'sheet'
+      ? (r.path ? (r.sheets?.length ? 'Clique na planilha dos livros.' : 'Nenhuma planilha nesta pasta. Abra outra pasta.') : 'Abra a pasta onde está a planilha.')
+      : (r.path ? (r.books ? `${r.books} ${r.books === 1 ? 'livro' : 'livros'} nesta pasta, fora as subpastas.` : 'Os livros das subpastas também entram.') : 'Abra a pasta dos livros digitais.');
+    $('#use-folder').hidden = pickMode !== 'folder' || !r.path;
   } catch (err) { toast(err.message); }
 }
-$('#picker-list').addEventListener('click', (e) => {
+$('#picker-list').addEventListener('click', async (e) => {
+  const f = e.target.closest('button[data-file]');
+  if (f) {
+    try {
+      $('#picker-count').textContent = 'Lendo a planilha…';
+      await send('/api/sources/sheet', 'POST', { path: f.dataset.file });
+      ownChange = Date.now();
+      $('#picker').hidden = true;
+      await loadSources();
+      toast(`Pronto. A estante agora segue a planilha ${baseName(f.dataset.file)}.`);
+      afterChange();
+      watchCovers();
+    } catch (err) { $('#picker-count').textContent = err.message; }
+    return;
+  }
   const b = e.target.closest('button[data-path]');
   if (b) loadFolder(b.dataset.path || null);
 });
-$('#scan').addEventListener('click', async () => {
-  const btn = $('#scan');
+$('#use-folder').addEventListener('click', async () => {
+  const btn = $('#use-folder');
   btn.disabled = true;
   btn.textContent = 'Lendo a pasta…';
-  const out = $('#folder-result');
   try {
-    const r = await send('/api/import/folder', 'POST', { path: currentFolder });
-    out.innerHTML = `<div class="result-box"><strong>${r.found} ${r.found === 1 ? 'arquivo encontrado' : 'arquivos encontrados'}.</strong> ${r.created} ${r.created === 1 ? 'novo' : 'novos'} na biblioteca${r.updated ? `, ${r.updated} atualizados` : ''}${r.missing ? `. ${r.missing} ${r.missing === 1 ? 'arquivo sumiu' : 'arquivos sumiram'} da pasta e ${r.missing === 1 ? 'ficou marcado' : 'ficaram marcados'}` : ''}.</div>`;
-    stats();
+    await send('/api/sources/folder', 'POST', { path: currentFolder });
+    ownChange = Date.now();
+    $('#picker').hidden = true;
+    await loadSources();
+    toast('Pronto. A estante agora segue esta pasta.');
+    afterChange();
     pdfCovers();
     watchCovers();
-  } catch (err) { out.innerHTML = `<div class="result-box err">${esc(err.message)}</div>`; }
+  } catch (err) { toast(err.message); }
   btn.disabled = false;
-  btn.textContent = 'Ler esta pasta';
+  btn.textContent = 'Usar esta pasta';
 });
+
+// ---------- a estante se atualiza sozinha ----------
+let seenVersion = null;
+async function afterChange() {
+  stats();
+  if ($('.view[data-view=biblioteca]').classList.contains('is-on')) await refresh({ keep: true });
+  if ($('.view[data-view=importar]').classList.contains('is-on')) loadSources();
+}
+async function pollVersion() {
+  if (document.hidden) return;
+  const r = await api('/api/version').catch(() => null);
+  if (!r) return;
+  if (seenVersion !== null && r.version !== seenVersion) {
+    const before = state.total;
+    await afterChange();
+    if (Date.now() - ownChange > 6000) {
+      const diff = state.total - before;
+      toast(diff > 0 ? `Chegou ${diff === 1 ? '1 livro novo' : `${diff} livros novos`} na estante.` : diff < 0 ? 'A estante foi atualizada: saiu livro da planilha ou da pasta.' : 'A estante foi atualizada.');
+    }
+    pdfCovers();
+  }
+  seenVersion = r.version;
+}
+setInterval(pollVersion, 3000);
+document.addEventListener('visibilitychange', pollVersion);
 
 // ---------- capas dos PDFs: a primeira página vira a capa (feito aqui no navegador) ----------
 let pdfjs = null;
@@ -740,7 +807,7 @@ $('#ai-remove').addEventListener('click', async () => {
 $('#enrich-all').addEventListener('click', async () => {
   const r = await api('/api/enrich/all', { method: 'POST' });
   toast(r.queued ? `Procurando capas para ${r.queued} livros…` : 'Todos os livros já têm capa.');
-  if (r.queued) { show('importar'); watchCovers(); }
+  if (r.queued) watchCovers();
 });
 
 // Atalho: "/" vai para a busca
@@ -761,8 +828,11 @@ document.addEventListener('keydown', (e) => {
   if (params.get('campo')) pickField(params.get('campo'));
   if (params.get('q')) { $('#q').value = params.get('q'); state.q = params.get('q'); }
   await refresh();
-  if (params.get('ver') === 'importar') show('importar');
-  if (params.get('ver') === 'novo') openForm();
+  sources = await api('/api/sources').catch(() => sources);
+  const firstTime = !sources.sheet.path && !sources.folder.path && !state.total;
+  if (params.get('ver') === 'importar' || firstTime) show('importar');
+  if (params.get('ver') === 'novo') openForm(params.get('tipo') === 'digital' ? 'digital' : 'fisico');
+  pollVersion();
   if (params.get('livro')) openBook(params.get('livro'));
   if (params.get('ia') && state.aiReady) { pickField('ia'); $('#q').value = params.get('ia'); askAI(); }
   pdfCovers();

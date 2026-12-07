@@ -4,13 +4,19 @@ Sua biblioteca, física e digital, num lugar só. O acheBook junta os livros de 
 
 Esta primeira versão roda no próprio computador, para uma pessoa (feita para o vovô). Nada sai da máquina, a não ser as consultas de capas pelo ISBN e, se estiver ligada, a pergunta à IA.
 
-## Para o vovô: abrir com dois cliques
+## Para o vovô: um zip, dois cliques
 
-1. Instale o [Node.js](https://nodejs.org/pt) (versão LTS), uma vez só.
-2. Clique duas vezes em **Criar atalho na Área de Trabalho.bat**, uma vez só.
-3. Daí em diante, é só clicar no ícone **acheBook** da Área de Trabalho. O navegador abre na biblioteca.
+Monte o pacote neste computador (leva o Node.js junto, então o computador do vovô não precisa instalar nada):
 
-Uma janelinha minimizada chamada "acheBook" fica aberta enquanto o programa está ligado. Fechá-la desliga o acheBook.
+```
+powershell -ExecutionPolicy Bypass -File scripts\empacotar.ps1 -ComChave
+```
+
+Sai `dist\acheBook-para-o-vovo.zip`. Sem `-ComChave`, a chave da IA não vai junto e pode ser colada depois em **Ajustes**. Com ela, quem receber o zip recebe a chave: mande só para o vovô.
+
+No computador dele: extrair o zip e clicar duas vezes em **Instalar acheBook**. Aparece o atalho **acheBook** na Área de Trabalho e a estante abre no navegador, sem janela preta. Na primeira vez, o acheBook pergunta onde estão a planilha e a pasta. Os livros e ajustes ficam em `%APPDATA%\acheBook`; para atualizar o programa, é só instalar um zip novo por cima.
+
+Neste computador, para desenvolver, **Iniciar acheBook.bat** continua funcionando (precisa do Node.js instalado).
 
 ## Como a busca responde
 
@@ -20,10 +26,12 @@ Acima da caixa de busca dá para escolher onde procurar: **Tudo**, **Título**, 
 - **Título** e **ISBN** podem achar o livro exato (“Sim, você tem “O Peregrino”.”) ou só parecidos (“Nenhum com esse título exato, mas achei 2 parecidos.”). Os exatos aparecem primeiro, com um marca-página.
 - **Descrever** usa a IA para quando você não lembra o título.
 
-## Primeiros passos dentro do app
+## A planilha e a pasta são a fonte
 
-- **Trazer livros** traz a planilha (`.xlsx` ou `.csv`). As colunas são reconhecidas pelo nome: título e subtítulo (separados por `:`), autoria, dados de publicação (editora, cidade, ano), descrição física (edição, páginas, volume) e ISBN. A coluna de assunto também entra.
-- **Trazer livros** também lê a pasta dos livros digitais (PDF, EPUB, MOBI, DOC e outros). Subpastas viram assuntos e o nome do arquivo vira autor e título. Nada é movido nem apagado.
+- Em **Planilha e pasta**, escolha a planilha dos livros de papel (`.xlsx` ou `.csv`) e a pasta dos livros digitais. As colunas são reconhecidas pelo nome: título e subtítulo (separados por `:`), autoria, dados de publicação (editora, cidade, ano), descrição física (edição, páginas, volume), ISBN e assunto. Na pasta, subpastas viram assuntos e o nome do arquivo vira autor e título.
+- O acheBook fica de olho nas duas. Mudou a planilha no Excel ou pôs um PDF na pasta? A estante se atualiza sozinha em poucos segundos. Linha apagada ou arquivo tirado da pasta também sai da estante.
+- **Adicionar livro** grava pelo próprio acheBook: um livro de papel vira uma linha nova na planilha (antes de mexer, uma cópia da planilha é guardada em `copias-da-planilha`, dentro da pasta de dados); um livro digital é copiado para a pasta com o nome "Autor - Título (Ano)", na subpasta escolhida. Se a planilha estiver aberta no Excel, o acheBook pede para fechá-la antes.
+- Para corrigir ou tirar um livro, mude a planilha ou a pasta. Capas, favoritos e o que veio da internet ficam guardados no acheBook.
 - As capas chegam sozinhas pelo ISBN; cada PDF ganha a primeira página como capa.
 - **Ajustes** liga a busca por IA, completa capas que faltam e exporta tudo para planilha.
 

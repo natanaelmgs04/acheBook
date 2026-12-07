@@ -15,7 +15,7 @@
     <a class="logo" href="/" aria-label="acheBook, página de apresentação"><b>ache</b><i>Book</i></a>
     <nav class="top-nav" aria-label="Seções">
       <button class="nav-btn is-on" data-view="biblioteca" aria-current="page">Estante</button>
-      <button class="nav-btn" data-view="importar">Trazer livros</button>
+      <button class="nav-btn" data-view="importar">Planilha e pasta</button>
       <button class="nav-btn" data-view="ajustes">Ajustes</button>
     </nav>
     <div class="top-actions">
@@ -116,47 +116,50 @@
 
     <!-- IMPORTAR -->
     <section class="view" data-view="importar" aria-labelledby="h-imp">
-      <h1 id="h-imp" class="page-title">Trazer seus livros para o acheBook</h1>
-      <p class="lead">Você pode fazer isso quantas vezes quiser: livros repetidos não são duplicados, só completados.</p>
+      <h1 id="h-imp" class="page-title">Planilha e pasta</h1>
+      <p class="lead" id="imp-lead">Os livros de papel vêm da sua planilha e os digitais, da sua pasta. O acheBook fica de olho nas duas: o que mudar lá aparece na estante sozinho.</p>
 
       <div class="imports">
-        <article class="imp" id="imp-sheet">
+        <article class="imp" id="src-sheet">
           <div class="imp-head">
-            <svg viewBox="0 0 48 48" width="48" height="48" aria-hidden="true"><rect x="6" y="6" width="36" height="36" rx="6" fill="var(--paper-2)"/><path d="M6 18h36M6 30h36M18 6v36" stroke="var(--ink)" stroke-width="2.5"/></svg>
+            <svg viewBox="0 0 48 48" width="48" height="48" aria-hidden="true"><rect x="9" y="5" width="30" height="38" rx="3" fill="var(--a-sheet)" stroke="currentColor" stroke-width="1.5"/><path d="M9 14h30M9 22h30M9 30h30M19 5v38" stroke="currentColor" stroke-width="1.2"/><rect x="9" y="5" width="30" height="9" rx="2" fill="#1F7A55"/></svg>
             <div>
-              <h2>Livros de papel</h2>
-              <p>Envie a planilha (.xlsx ou .csv) com título, autoria, dados de publicação, descrição física e ISBN. As colunas são reconhecidas pelo nome.</p>
+              <h2>Planilha dos livros de papel</h2>
+              <p class="src-status" id="sheet-status">Nenhuma planilha escolhida ainda.</p>
             </div>
           </div>
-          <label class="drop" id="drop">
-            <svg class="rim" aria-hidden="true"><rect x="1" y="1" rx="10" ry="10"/></svg>
-            <input type="file" id="sheet-file" accept=".xlsx,.csv,.tsv,.txt" hidden>
-            <span class="sheet-glyph" aria-hidden="true"><i></i><i></i><i></i></span>
-            <strong>Solte a planilha aqui</strong>
-            <span>ou clique para escolher o arquivo</span>
-            <small>Excel (.xlsx) ou CSV</small>
-          </label>
-          <div id="sheet-preview" hidden></div>
+          <div class="src-actions">
+            <button class="btn ink" data-add="fisico">Adicionar um livro na planilha</button>
+            <button class="btn ghost" data-pick="sheet">Escolher a planilha</button>
+          </div>
         </article>
 
-        <article class="imp" id="imp-folder">
+        <article class="imp" id="src-folder">
           <div class="imp-head">
-            <svg viewBox="0 0 48 48" width="48" height="48" aria-hidden="true"><path d="M5 12a3 3 0 0 1 3-3h11l4 5h17a3 3 0 0 1 3 3v19a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3z" fill="var(--mint)"/></svg>
+            <svg viewBox="0 0 48 48" width="48" height="48" aria-hidden="true"><path d="M5 12a3 3 0 0 1 3-3h11l4 5h17a3 3 0 0 1 3 3v19a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3z" fill="var(--a-accent)"/></svg>
             <div>
-              <h2>Livros digitais</h2>
-              <p>Escolha a pasta onde estão seus PDFs, EPUBs e outros arquivos. O acheBook só lê a pasta: nada é movido, renomeado ou apagado.</p>
+              <h2>Pasta dos livros digitais</h2>
+              <p class="src-status" id="folder-status">Nenhuma pasta escolhida ainda.</p>
             </div>
           </div>
-          <div class="picker">
-            <div class="picker-path" id="picker-path">Escolha uma pasta abaixo</div>
-            <ul class="picker-list" id="picker-list"></ul>
-            <div class="picker-foot">
-              <span id="picker-count"></span>
-              <button class="btn brass" id="scan" disabled>Ler esta pasta</button>
-            </div>
+          <div class="src-actions">
+            <button class="btn ink" data-add="digital">Adicionar livro digital na pasta</button>
+            <button class="btn ghost" data-pick="folder">Escolher a pasta</button>
           </div>
-          <div id="folder-result" aria-live="polite"></div>
         </article>
+      </div>
+
+      <div class="picker" id="picker" hidden>
+        <div class="picker-head">
+          <h2 id="picker-title">Onde está a planilha?</h2>
+          <button class="btn ghost small" id="picker-close">Fechar</button>
+        </div>
+        <div class="picker-path" id="picker-path">Comece por um destes lugares</div>
+        <ul class="picker-list" id="picker-list"></ul>
+        <div class="picker-foot">
+          <span id="picker-count"></span>
+          <button class="btn ink" id="use-folder" hidden>Usar esta pasta</button>
+        </div>
       </div>
       <div class="covers-progress" id="covers-progress" hidden aria-live="polite"></div>
     </section>
@@ -203,10 +206,21 @@
         <button type="button" class="icon-btn" data-close aria-label="Fechar">✕</button>
       </header>
       <div class="kind-switch" role="radiogroup" aria-label="Tipo de livro">
-        <label><input type="radio" name="kind" value="fisico" checked> Livro físico</label>
+        <label><input type="radio" name="kind" value="fisico" checked> Livro de papel</label>
         <label><input type="radio" name="kind" value="digital"> Livro digital</label>
       </div>
-      <fieldset>
+      <p class="form-dest" id="form-dest"></p>
+      <fieldset class="only-digital">
+        <legend>Arquivo do livro</legend>
+        <label class="drop drop-file" id="file-drop">
+          <svg class="rim" aria-hidden="true"><rect x="1" y="1" rx="10" ry="10"/></svg>
+          <input type="file" id="book-file" accept=".pdf,.epub,.mobi,.azw,.azw3,.djvu,.doc,.docx,.odt,.rtf,.txt,.cbz,.cbr,.fb2" hidden>
+          <span class="sheet-glyph" aria-hidden="true"><i></i><i></i><i></i></span>
+          <strong id="file-name">Solte o arquivo do livro aqui</strong>
+          <span id="file-sub">ou clique para escolher (PDF, EPUB e outros)</span>
+        </label>
+      </fieldset>
+      <fieldset class="only-fisico">
         <legend>ISBN</legend>
         <div class="row">
           <label class="f grow"><span>Código ISBN (fica no verso, perto do código de barras)</span><input name="isbn" inputmode="numeric" placeholder="978-85-…"></label>
@@ -215,45 +229,38 @@
         <p class="hint" id="isbn-msg" aria-live="polite"></p>
       </fieldset>
       <fieldset>
-        <legend>Título e subtítulo</legend>
+        <legend>Título e autor</legend>
         <label class="f"><span>Título *</span><input name="title" required></label>
-        <label class="f"><span>Subtítulo</span><input name="subtitle"></label>
+        <label class="f only-fisico"><span>Subtítulo</span><input name="subtitle"></label>
+        <label class="f"><span>Autor (separe vários com ponto e vírgula)</span><input name="authors"></label>
+        <label class="f only-fisico"><span>Tradutores, ilustradores</span><input name="contributors" placeholder="trad. Fulano; il. Beltrano"></label>
       </fieldset>
       <fieldset>
-        <legend>Autoria</legend>
-        <label class="f"><span>Autor principal (separe vários com ponto e vírgula)</span><input name="authors"></label>
-        <label class="f"><span>Coautores, tradutores, ilustradores</span><input name="contributors" placeholder="trad. Fulano; il. Beltrano"></label>
-      </fieldset>
-      <fieldset>
-        <legend>Dados de publicação</legend>
+        <legend>Publicação</legend>
         <div class="grid3">
-          <label class="f"><span>Editora</span><input name="publisher"></label>
-          <label class="f"><span>Cidade</span><input name="place"></label>
+          <label class="f only-fisico"><span>Editora</span><input name="publisher"></label>
+          <label class="f only-fisico"><span>Cidade</span><input name="place"></label>
           <label class="f"><span>Ano</span><input name="year" inputmode="numeric" maxlength="4"></label>
         </div>
-      </fieldset>
-      <fieldset>
-        <legend>Descrição física</legend>
-        <div class="grid3">
+        <div class="grid3 only-fisico">
           <label class="f"><span>Edição</span><input name="edition" placeholder="2ª"></label>
           <label class="f"><span>Páginas</span><input name="pages" inputmode="numeric"></label>
           <label class="f"><span>Volume ou tomo</span><input name="volume"></label>
         </div>
       </fieldset>
-      <fieldset class="only-digital">
-        <legend>Arquivo</legend>
-        <label class="f"><span>Caminho do arquivo no computador</span><input name="file_path" placeholder="C:\Users\…\livro.pdf"></label>
-      </fieldset>
-      <fieldset>
+      <fieldset class="only-fisico">
         <legend>Mais informações</legend>
-        <label class="f"><span>Assuntos</span><input name="subjects" placeholder="Devocional, Oração, Vida cristã"></label>
-        <label class="f"><span>Sinopse</span><textarea name="description" rows="3"></textarea></label>
-        <label class="f"><span>Minhas anotações</span><textarea name="notes" rows="2" placeholder="Presente da Maria, emprestado ao João…"></textarea></label>
+        <label class="f"><span>Assunto</span><input name="subjects" placeholder="Devocional, Oração, Vida cristã"></label>
+        <label class="f"><span>Observações</span><textarea name="notes" rows="2" placeholder="Presente da Maria, emprestado ao João…"></textarea></label>
+      </fieldset>
+      <fieldset class="only-digital">
+        <legend>Em qual pasta guardar</legend>
+        <label class="f"><span>A subpasta vira o assunto do livro</span><select name="subfolder" id="subfolder"></select></label>
       </fieldset>
       <p class="form-error" id="form-error" role="alert"></p>
       <footer class="form-foot">
         <button type="button" class="btn ghost" data-close>Cancelar</button>
-        <button type="submit" class="btn brass" id="form-save">Salvar livro</button>
+        <button type="submit" class="btn ink" id="form-save">Salvar livro</button>
       </footer>
     </form>
   </dialog>

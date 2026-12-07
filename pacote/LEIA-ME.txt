@@ -1,0 +1,9 @@
+acheBook - a estante do vovô Jessé
+
+1. Clique duas vezes em "Instalar acheBook".
+2. Aparece o atalho "acheBook" na Área de Trabalho e a estante abre no navegador.
+3. Na primeira vez, o acheBook pergunta onde estão a planilha dos livros de papel
+   e a pasta dos livros digitais. Depois disso, tudo o que mudar nelas aparece
+   na estante sozinho.
+
+Para abrir de novo outro dia: clique duas vezes no atalho "acheBook".
