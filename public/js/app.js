@@ -22,26 +22,28 @@ function toast(msg) {
 }
 
 // ---------- capas ----------
-const COVER_COLORS = [
-  ['#1B1F3B', '#F6F1E7', '#FF6B4A'], ['#FF6B4A', '#1B1F3B', '#FFC857'], ['#2EC4A0', '#1B1F3B', '#F6F1E7'],
-  ['#FFC857', '#1B1F3B', '#FF6B4A'], ['#3D5A80', '#F6F1E7', '#FFC857'], ['#6B2737', '#F6F1E7', '#2EC4A0'],
-  ['#2D6A4F', '#F6F1E7', '#FFC857'], ['#F6F1E7', '#1B1F3B', '#FF6B4A'], ['#8C5E2A', '#F6F1E7', '#1B1F3B'],
+// Livro sem foto ganha capa de tecido com filete dourado, como as encadernações antigas.
+const CLOTHS = [
+  ['#2E4A3B', '#EFE4CC', '#D9B871'], ['#5C1E28', '#F1E7D0', '#D9B871'], ['#1F2A4A', '#EFE4CC', '#D9B871'],
+  ['#6B4A2B', '#F3E9D2', '#E2C88A'], ['#2F3B45', '#EDE3CC', '#C9B27A'], ['#7A2E2E', '#F3E9D2', '#E2C88A'],
+  ['#E6DCC6', '#2A2A35', '#8A6A1F'], ['#3B2F4A', '#EFE4CC', '#D9B871'], ['#2B4F5C', '#EFE4CC', '#D9B871'],
 ];
 function hash(s) { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; }
 function coverHTML(b) {
   if (b.cover) return `<div class="art"><img src="${esc(b.cover)}" alt="" loading="lazy" decoding="async"></div>`;
-  const [c1, c2, c3] = COVER_COLORS[hash(b.title + (b.authors || '')) % COVER_COLORS.length];
-  return `<div class="art"><div class="gen-cover" style="--c1:${c1};--c2:${c2};--c3:${c3}"><span class="a">${esc((b.authors || '').split(';')[0])}</span><span class="t">${esc(b.title)}</span></div></div>`;
+  const [cloth, letter, gold] = CLOTHS[hash(b.title + (b.authors || '')) % CLOTHS.length];
+  const author = (b.authors || '').split(';')[0].trim();
+  return `<div class="art"><div class="gen-cover" style="--cloth:${cloth};--letter:${letter};--gold:${gold}">${author ? `<span class="a">${esc(author)}</span>` : ''}<span class="orn"></span><span class="t">${esc(b.title)}</span><span class="orn"></span></div></div>`;
 }
 const firstAuthor = (b) => (b.authors || '').split(';').map((s) => s.trim()).filter(Boolean).join(', ');
 
 // ---------- estado ----------
-const state = { q: '', kind: '', sort: 'recentes', offset: 0, items: [], total: 0, aiMode: false, aiReady: false, aiProvider: null, why: null };
+const state = { q: '', field: '', exact: [], kind: '', sort: 'recentes', offset: 0, items: [], total: 0, aiMode: false, aiReady: false, aiProvider: null, why: null };
 
 // ---------- navegação ----------
 function show(view) {
   $$('.view').forEach((v) => v.classList.toggle('is-on', v.dataset.view === view));
-  $$('.nav-btn').forEach((b) => b.classList.toggle('is-on', b.dataset.view === view));
+  $$('.nav-btn').forEach((b) => { const on = b.dataset.view === view; b.classList.toggle('is-on', on); if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
   if (view === 'importar') loadFolder(null);
   if (view === 'ajustes') loadSettings();
   if (view === 'biblioteca') refresh();
@@ -50,7 +52,7 @@ function show(view) {
 $$('.nav-btn').forEach((b) => b.addEventListener('click', () => show(b.dataset.view)));
 
 $('#theme').addEventListener('click', () => {
-  const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+  const next = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
   document.documentElement.dataset.theme = next;
   localStorage.setItem('achebook-theme', next);
 });
@@ -68,30 +70,99 @@ async function stats() {
 function bookCard(b) {
   const tag = b.status === 'sumiu' ? '<span class="tag gone">sumiu da pasta</span>' : b.kind === 'digital' ? `<span class="tag">${esc((b.file_type || 'digital').toUpperCase())}</span>` : '';
   const why = b.motivo ? `<p class="book-why">${esc(b.motivo)}</p>` : '';
-  return `<button class="book" data-id="${b.id}" aria-label="${esc(b.title)}${b.authors ? ', de ' + esc(firstAuthor(b)) : ''}">
-    <div class="book-cover">${b.motivo ? '<span class="ribbon" aria-hidden="true"></span>' : ''}${b.favorite ? '<span class="fav-dot" aria-hidden="true">★</span>' : ''}${tag}${coverHTML(b)}</div>
-    <div class="book-meta"><div class="book-title">${esc(b.title)}</div><div class="book-author">${esc(firstAuthor(b) || 'Autor desconhecido')}</div>${why}</div>
+  const exact = state.exact.includes(b.id);
+  const mark = b.motivo || exact ? '<span class="ribbon" aria-hidden="true"></span>' : '';
+  return `<button class="book${exact ? ' is-exact' : ''}" data-id="${b.id}" aria-label="${esc(b.title)}${b.authors ? ', de ' + esc(firstAuthor(b)) : ''}">
+    <span class="book-cover">${mark}${b.favorite ? '<span class="fav-dot" aria-hidden="true">★</span>' : ''}${tag}${coverHTML(b)}</span>
   </button>`;
 }
+function bookCaption(b) {
+  const why = b.motivo ? `<p class="book-why">${esc(b.motivo)}</p>` : '';
+  return `<div class="book-meta"><div class="book-title">${esc(b.title)}</div><div class="book-author">${esc(firstAuthor(b) || 'Autor desconhecido')}</div>${why}</div>`;
+}
 
-function renderShelves(append = false) {
+// Quantos livros cabem numa prateleira, para montar as fileiras com a tábua embaixo
+function perShelf() {
+  const el = $('#shelves');
+  const probe = document.createElement('div');
+  probe.style.cssText = 'position:absolute;visibility:hidden;width:var(--bw);height:var(--gap)';
+  el.append(probe);
+  const bw = probe.getBoundingClientRect().width;
+  const gap = probe.getBoundingClientRect().height;
+  probe.remove();
+  const inner = el.clientWidth - 2 * parseFloat(getComputedStyle(document.documentElement).fontSize) * 1.2;
+  return Math.max(2, Math.floor((inner + gap) / (bw + gap)));
+}
+
+const FIELD_NAMES = { titulo: 'título', autor: 'autor', assunto: 'assunto', editora: 'editora', isbn: 'ISBN' };
+const plain = (s) => String(s || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+const nLivros = (n) => (n === 1 ? '1 livro' : `${n} livros`);
+
+// A frase que responde: você tem ou não tem?
+function answer() {
+  const { q, field, total, exact, items } = state;
+  const box = $('#answer');
+  let line = '';
+  let sub = '';
+  let tone = 'yes';
+  if (!q) {
+    tone = 'all';
+    line = state.kind ? '' : total ? `Sua estante tem ${nLivros(total)}.` : '';
+  } else if (!total) {
+    tone = 'no';
+    line = field === 'isbn' ? 'Esse ISBN não está na sua estante.' : field ? `Você não tem nenhum livro com ${FIELD_NAMES[field] === 'editora' ? 'a editora' : 'o ' + FIELD_NAMES[field]} “${q}”.` : `Você não tem nenhum livro com “${q}”.`;
+    sub = field === 'isbn' ? 'Confira os números no verso do livro, perto do código de barras.' : 'Confira a grafia, tente só uma palavra ou procure em Tudo.';
+  } else if (field === 'autor' || (!field && !exact.length && total === items.length && items.every((b) => plain(`${b.authors} ${b.contributors || ''}`).includes(plain(q))))) {
+    const who = items.flatMap((b) => (b.authors || '').split(';').concat((b.contributors || '').split(';'))).map((a) => a.trim()).find((a) => plain(a).includes(plain(q))) || q;
+    line = total === 1 ? `Você tem 1 livro de ${who}.` : `Você tem ${total} livros de ${who}.`;
+  } else if (exact.length) {
+    const first = items.find((b) => b.id === exact[0]);
+    const rest = total - exact.length;
+    const kinds = new Set(items.filter((b) => exact.includes(b.id)).map((b) => b.kind));
+    line = exact.length === 1 ? `Sim, você tem “${first.title}”.` : kinds.size > 1 ? `Sim, você tem “${first.title}”, de papel e digital.` : `Sim, você tem ${exact.length} exemplares de “${first.title}”.`;
+    sub = rest > 0 ? `E mais ${nLivros(rest)} ${rest === 1 ? 'parecido' : 'parecidos'} logo depois.` : '';
+  } else if (field === 'assunto') {
+    line = `Você tem ${nLivros(total)} sobre “${q}”.`;
+  } else if (field === 'editora') {
+    line = `Você tem ${nLivros(total)} da editora “${q}”.`;
+  } else if (field === 'titulo' || field === 'isbn') {
+    tone = 'near';
+    line = `Nenhum com esse ${FIELD_NAMES[field]} exato, mas achei ${nLivros(total)} ${total === 1 ? 'parecido' : 'parecidos'}.`;
+  } else {
+    line = `Achei ${nLivros(total)} com “${q}”.`;
+  }
+  box.className = `answer ${tone}`;
+  $('#answer-line').textContent = line;
+  $('#answer-sub').textContent = sub;
+  $('#result-count').textContent = line;
+}
+
+function renderShelves() {
   const shelves = $('#shelves');
-  shelves.classList.toggle('has-why', Boolean(state.why));
-  const html = state.items.slice(append ? state.items.length - state.lastBatch : 0).map(bookCard).join('');
-  if (append) shelves.insertAdjacentHTML('beforeend', html); else shelves.innerHTML = html;
+  const n = perShelf();
+  state.perShelf = n;
+  let html = '';
+  for (let i = 0; i < state.items.length; i += n) {
+    const row = state.items.slice(i, i + n);
+    html += `<div class="shelf${row.length === n ? ' full' : ''}"><div class="shelf-books">${row.map(bookCard).join('')}</div><div class="plank" aria-hidden="true"></div><div class="shelf-caps">${row.map(bookCaption).join('')}</div></div>`;
+  }
+  shelves.innerHTML = html;
   $('#more').hidden = state.why || state.items.length >= state.total;
   const empty = $('#empty');
   empty.hidden = state.items.length > 0;
   if (!state.items.length) {
     if (state.q || state.kind) {
-      empty.innerHTML = state.q ? `<h2>Você não tem nenhum livro com “${esc(state.q)}”.</h2><p>Se acha que tem, confira a grafia, tente só uma palavra do título ou o sobrenome do autor${state.aiReady ? ', ou descreva o livro e use “Perguntar à IA”' : ''}.</p>` : `<h2>Nenhum livro neste filtro.</h2><p>Escolha “Todos” para ver a biblioteca inteira.</p>`;
+      empty.innerHTML = state.q
+        ? (state.aiReady && !state.why ? '<p>Não lembra o título certo? Escolha <strong>Descrever</strong> e conte do que o livro fala.</p>' : '')
+        : '<h2>Nenhum livro neste filtro.</h2><p>Escolha Todos para ver a estante inteira.</p>';
+      empty.hidden = !empty.innerHTML;
     } else {
-      empty.innerHTML = `<h2>Sua biblioteca está esperando.</h2><p>Traga a planilha dos livros físicos e a pasta dos digitais, ou cadastre um livro agora mesmo.</p><div class="row"><button class="btn coral" data-go="importar">Importar meus livros</button><button class="btn ghost" data-go="novo">Adicionar um livro</button></div>`;
+      empty.innerHTML = '<h2>A estante ainda está vazia.</h2><p>Traga a planilha dos livros de papel e a pasta dos digitais, ou cadastre um livro agora.</p><div class="row"><button class="btn brass" data-go="importar">Trazer meus livros</button><button class="btn ghost" data-go="novo">Adicionar um livro</button></div>';
     }
   }
-  const label = state.why ? '' : state.q ? `Sim, você tem ${state.total === 1 ? '1 livro' : `${state.total} livros`} com “${state.q}”.` : `${state.total} ${state.total === 1 ? 'livro' : 'livros'}`;
-  $('#result-count').textContent = state.items.length ? label : '';
+  if (!state.why) answer();
 }
+new ResizeObserver(() => { if (state.items.length && perShelf() !== state.perShelf) renderShelves(); }).observe($('#shelves'));
 
 $('#empty').addEventListener('click', (e) => {
   const go = e.target.closest('[data-go]')?.dataset.go;
@@ -105,6 +176,7 @@ async function refresh({ append = false } = {}) {
   if (!append) state.offset = 0;
   const params = new URLSearchParams({ limit: PAGE, offset: state.offset });
   if (state.q) params.set('q', state.q);
+  if (state.q && state.field) params.set('field', state.field);
   if (state.kind === 'fav') params.set('favorite', '1');
   else if (state.kind) params.set('kind', state.kind);
   params.set('sort', state.q && state.sort === 'recentes' ? 'relevancia' : state.sort);
@@ -113,9 +185,9 @@ async function refresh({ append = false } = {}) {
   state.why = null;
   $('#ai-answer').hidden = true;
   state.total = res.total;
-  state.lastBatch = res.items.length;
+  if (!append) state.exact = res.exact || [];
   state.items = append ? state.items.concat(res.items) : res.items;
-  renderShelves(append);
+  renderShelves();
   stats();
 }
 
@@ -133,30 +205,47 @@ $('#seek-form').addEventListener('submit', (e) => {
 });
 $('#more').addEventListener('click', () => { state.offset += PAGE; refresh({ append: true }); });
 $('#sort').addEventListener('change', (e) => { state.sort = e.target.value; refresh(); });
-$$('.chip').forEach((c) => c.addEventListener('click', () => {
-  $$('.chip').forEach((x) => { x.classList.toggle('is-on', x === c); x.setAttribute('aria-checked', x === c); });
+$$('.kind').forEach((c) => c.addEventListener('click', () => {
+  $$('.kind').forEach((x) => { x.classList.toggle('is-on', x === c); x.setAttribute('aria-checked', x === c); });
   state.kind = c.dataset.kind;
   refresh();
 }));
 
 // ---------- busca por IA ----------
 const AI_NAME = () => (state.aiProvider === 'gemini' ? 'Gemini' : 'Claude');
+const PLACEHOLDERS = {
+  '': 'Título, autor, assunto, editora ou ISBN',
+  titulo: 'O título do livro, como “O Peregrino”',
+  autor: 'O nome do autor, como “Lewis” ou “Spurgeon”',
+  assunto: 'Um assunto, como “oração” ou “devocional”',
+  editora: 'A editora, como “Mundo Cristão”',
+  isbn: 'Os números do ISBN, com ou sem traços',
+};
+const HINT = 'Autor mostra todos os livros dele. Título, assunto, editora e ISBN dizem se você tem exatamente aquele livro.';
+function pickField(field) {
+  const ai = field === 'ia';
+  $$('.field').forEach((f) => { const on = f.dataset.field === field; f.classList.toggle('is-on', on); f.setAttribute('aria-selected', on); });
+  if (ai !== state.aiMode) setAIMode(ai);
+  if (ai) return;
+  state.field = field;
+  $('#q').placeholder = PLACEHOLDERS[field];
+  $('#q').inputMode = field === 'isbn' ? 'numeric' : 'text';
+  $('#q').focus();
+  refresh();
+}
 function setAIMode(on) {
   state.aiMode = on;
-  $('#ai-toggle').setAttribute('aria-pressed', on);
   $('.seek-box').classList.toggle('ai-on', on);
-  $('#q').placeholder = on ? 'Descreva o livro: “aquele do Jorge Amado que se passa na Bahia”' : 'Título, autor, assunto ou editora…';
-  $('#seek-hint').textContent = on ? `Escreva do jeito que você lembra e aperte Enter. Quem procura é a IA (${AI_NAME()}).` : 'Digite e os livros aparecem na hora. Acentos e letras maiúsculas não importam.';
+  $('#seek-go').hidden = !on;
+  $('#q').placeholder = on ? 'Conte do que o livro fala: “aquele livro antigo de um monge sobre seguir Jesus”' : PLACEHOLDERS[state.field];
+  $('#seek-hint').textContent = on ? `Escreva do jeito que você lembra e aperte Procurar. Quem procura é a IA (${AI_NAME()}).` : HINT;
   $('#q').focus();
-  if (!on) refresh();
+  if (on) { $('#answer-line').textContent = ''; $('#answer-sub').textContent = ''; }
 }
-$('#ai-toggle').addEventListener('click', () => {
-  if (!state.aiReady) {
-    toast('A busca por IA ainda não foi ativada. Veja em Configurações.');
-    return;
-  }
-  setAIMode(!state.aiMode);
-});
+$$('.field').forEach((f) => f.addEventListener('click', () => {
+  if (f.dataset.field === 'ia' && !state.aiReady) { toast('Para descrever o livro, ligue a busca por IA em Ajustes.'); return; }
+  pickField(f.dataset.field);
+}));
 
 async function askAI() {
   const q = $('#q').value.trim();
@@ -170,10 +259,13 @@ async function askAI() {
     box.className = 'ai-answer';
     box.textContent = r.resposta;
     state.why = true;
+    state.exact = [];
     state.items = r.items;
     state.total = r.items.length;
     renderShelves();
-    $('#result-count').textContent = r.items.length ? `A IA separou ${r.items.length} ${r.items.length === 1 ? 'livro' : 'livros'} para você, do mais provável ao menos provável.` : '';
+    $('#answer').className = `answer ${r.items.length ? 'yes' : 'no'}`;
+    $('#answer-line').textContent = r.items.length ? (r.items.length === 1 ? `Deve ser “${r.items[0].title}”.` : `O mais provável é “${r.items[0].title}”.`) : 'A IA não achou esse livro na sua estante.';
+    $('#answer-sub').textContent = r.items.length > 1 ? `Separei mais ${nLivros(r.items.length - 1)} que podem ser, do mais ao menos provável.` : '';
   } catch (err) {
     box.className = 'ai-answer';
     box.textContent = err.message;
@@ -181,8 +273,6 @@ async function askAI() {
 }
 
 // ---------- ficha do livro ----------
-const ICON_SHELF = '<svg viewBox="0 0 32 32" width="34" height="34" aria-hidden="true"><rect x="4" y="5" width="5" height="20" rx="1" fill="#FF6B4A"/><rect x="10" y="8" width="5" height="17" rx="1" fill="#2EC4A0"/><rect x="16" y="6" width="4" height="19" rx="1" fill="#FFC857"/><rect x="21" y="9" width="6" height="16" rx="1" transform="rotate(12 24 17)" fill="currentColor"/><rect x="2" y="25" width="28" height="3" fill="currentColor"/></svg>';
-const ICON_FILE = '<svg viewBox="0 0 32 32" width="34" height="34" aria-hidden="true"><path d="M7 3h12l7 7v19H7z" fill="#2EC4A0"/><path d="M19 3v7h7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M11 17h11M11 21h11M11 25h7" stroke="currentColor" stroke-width="2"/></svg>';
 
 function fact(label, value) { return value ? `<div><dt>${label}</dt><dd>${esc(value)}</dd></div>` : ''; }
 function fmtIsbn(i) { return i && i.length === 13 ? `${i.slice(0, 3)}-${i.slice(3, 5)}-${i.slice(5, 9)}-${i.slice(9, 12)}-${i.slice(12)}` : i; }
@@ -192,8 +282,8 @@ async function openBook(id) {
   const b = await api(`/api/books/${id}`);
   const dlg = $('#sheet');
   const where = b.kind === 'digital'
-    ? `<div class="where digital">${ICON_FILE}<div><strong>${b.status === 'sumiu' ? 'O arquivo não está mais na pasta' : `Livro digital (${esc((b.file_type || '').toUpperCase())}${b.file_size ? ', ' + fmtSize(b.file_size) : ''})`}</strong><span>${esc(b.file_path || 'sem arquivo ligado')}</span></div></div>`
-    : `<div class="where">${ICON_SHELF}<div><strong>Você tem este livro</strong><span>Livro de papel, na sua biblioteca.</span></div></div>`;
+    ? `<div class="where${b.status === 'sumiu' ? ' gone' : ''}"><div><strong>${b.status === 'sumiu' ? 'O arquivo não está mais na pasta' : `Você tem este livro em ${esc((b.file_type || 'arquivo').toUpperCase())}${b.file_size ? ', ' + fmtSize(b.file_size) : ''}`}</strong><span>${esc(b.file_path || 'sem arquivo ligado')}</span></div></div>`
+    : '<div class="where"><div><strong>Você tem este livro, de papel.</strong></div></div>';
   const pub = [b.publisher, b.place, b.year].filter(Boolean).join(', ');
   const phys = [b.edition ? `${b.edition} edição` : '', b.pages ? `${b.pages} páginas` : '', b.volume ? `volume ${b.volume}` : ''].filter(Boolean).join(', ');
   const canOpen = b.kind === 'digital' && b.file_path && b.status !== 'sumiu';
@@ -210,7 +300,7 @@ async function openBook(id) {
       <div>
         <h2 id="sheet-title">${esc(b.title)}</h2>
         ${b.subtitle ? `<p class="sub">${esc(b.subtitle)}</p>` : ''}
-        <p class="by">${b.authors ? `de <strong>${esc(firstAuthor(b))}</strong>` : 'Autor não informado'}${b.contributors ? ` <span style="color:var(--ink-soft)">· ${esc(b.contributors)}</span>` : ''}</p>
+        <p class="by">${b.authors ? `de <strong>${esc(firstAuthor(b))}</strong>` : 'Autor não informado'}${b.contributors ? `, com ${esc(b.contributors)}` : ''}</p>
         ${where}
         <dl class="facts">
           ${fact('Publicação', pub)}${fact('Descrição física', phys)}${fact('ISBN', fmtIsbn(b.isbn))}${fact('Assuntos', b.subjects)}
@@ -218,7 +308,7 @@ async function openBook(id) {
         ${b.description ? `<p class="synopsis">${esc(b.description)}</p>` : ''}
         ${b.notes ? `<p class="notes">${esc(b.notes)}</p>` : ''}
         <div class="detail-actions">
-          ${canOpen ? (browserOk ? `<a class="btn mint" href="/api/books/${b.id}/file" target="_blank" rel="noopener">Abrir o livro</a>` : `<button class="btn mint" data-act="open">Abrir o livro</button>`) : ''}
+          ${canOpen ? (browserOk ? `<a class="btn brass" href="/api/books/${b.id}/file" target="_blank" rel="noopener">Abrir o livro</a>` : `<button class="btn brass" data-act="open">Abrir o livro</button>`) : ''}
           ${canOpen ? '<button class="btn ghost" data-act="reveal">Mostrar na pasta</button>' : ''}
           <button class="btn ghost" data-act="fav" aria-pressed="${Boolean(b.favorite)}">${b.favorite ? '★ Favorito' : '☆ Favoritar'}</button>
           <button class="btn ghost" data-act="edit">Editar</button>
@@ -510,7 +600,7 @@ async function loadSettings() {
   state.aiProvider = c.aiProvider;
   const st = $('#ai-status');
   st.className = `status${c.ai ? ' on' : ''}`;
-  st.textContent = c.ai ? `Ligada, usando ${c.aiProvider === 'gemini' ? 'o Gemini (Google)' : 'o Claude (Anthropic)'}.` : 'Desligada. Cole uma chave do Gemini (Google AI Studio) ou do Claude (começa com sk-ant-) para ligar.';
+  st.textContent = c.ai ? `Ligada, usando ${c.aiProvider === 'gemini' ? 'o Gemini, do Google' : 'o Claude, da Anthropic'}.` : 'Desligada. Cole uma chave do Gemini (Google AI Studio) ou do Claude para ligar.';
   $('#ai-remove').hidden = !c.aiKeySaved;
 }
 $('#ai-form').addEventListener('submit', async (e) => {
@@ -542,12 +632,13 @@ document.addEventListener('keydown', (e) => {
 (async () => {
   await loadSettings().catch(() => {});
   const params = new URLSearchParams(location.search);
+  if (params.get('campo')) pickField(params.get('campo'));
   if (params.get('q')) { $('#q').value = params.get('q'); state.q = params.get('q'); }
   await refresh();
   if (params.get('ver') === 'importar') show('importar');
   if (params.get('ver') === 'novo') openForm();
   if (params.get('livro')) openBook(params.get('livro'));
-  if (params.get('ia') && state.aiReady) { setAIMode(true); $('#q').value = params.get('ia'); askAI(); }
+  if (params.get('ia') && state.aiReady) { pickField('ia'); $('#q').value = params.get('ia'); askAI(); }
   pdfCovers();
   const s = await api('/api/enrich/status');
   if (s.running) watchCovers();

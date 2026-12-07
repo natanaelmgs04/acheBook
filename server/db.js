@@ -69,6 +69,8 @@ function clean(input) {
   return out;
 }
 
+const STOP = new Set(['o', 'a', 'os', 'as', 'um', 'uma', 'de', 'do', 'da', 'dos', 'das', 'e', 'em', 'no', 'na']);
+
 // Transforma o que a pessoa digitou numa consulta FTS5 segura: cada palavra vira prefixo.
 export function toFtsQuery(q) {
   const words = String(q || '')
@@ -76,6 +78,9 @@ export function toFtsQuery(q) {
     .split(/[^\p{L}\p{N}]+/u)
     .filter((w) => w.length > 0)
     .slice(0, 12);
+  // "o peregrino" acha também "Peregrino Russo": artigos e preposições soltos não precisam bater
+  const strong = words.filter((w) => !STOP.has(w.toLowerCase()));
+  if (strong.length) words.splice(0, words.length, ...strong);
   return words.map((w) => `"${stem(w.replace(/"/g, ''))}"*`).join(' ');
 }
 
@@ -83,6 +88,38 @@ export function toFtsQuery(q) {
 function stem(w) {
   const m = w.match(/^(.{3,})(ão|ões|ães|ãos|ao|oes|aes|aos)$/iu);
   return m ? m[1] : w;
+}
+
+// Busca por campo: cada campo procura nas colunas que fazem sentido para ele.
+export const SEARCH_FIELDS = {
+  titulo: ['title', 'subtitle'],
+  autor: ['authors', 'contributors'],
+  assunto: ['subjects', 'description'],
+  editora: ['publisher', 'place'],
+  isbn: ['isbn'],
+};
+
+// Para comparar "é exatamente esse?": sem acento, sem pontuação, minúsculo.
+export function plain(s) {
+  return String(s || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+}
+
+// Diz se o livro é exatamente o que a pessoa procurou naquele campo. Autor nunca é exato:
+// procurar um autor é pedir todos os livros dele.
+export function isExact(book, field, q) {
+  const want = plain(q);
+  if (!want) return false;
+  if (field === 'isbn') {
+    const d = String(q).replace(/\D/g, '');
+    return d.length >= 10 && String(book.isbn || '').replace(/\D/g, '') === d;
+  }
+  if (field === 'titulo' || field === '') {
+    const t = plain(book.title);
+    return t === want || plain(`${book.title} ${book.subtitle || ''}`) === want || t === want.replace(/^(o|a|os|as) /, '') || want === t.replace(/^(o|a|os|as) /, '');
+  }
+  if (field === 'editora') return plain(book.publisher) === want;
+  if (field === 'assunto') return String(book.subjects || '').split(/[;,]/).some((x) => plain(x) === want);
+  return false;
 }
 
 const SORTS = {
@@ -142,12 +179,18 @@ export class Library {
     return null;
   }
 
-  list({ q = '', kind = '', sort = 'relevancia', limit = 60, offset = 0, ids = null, favorite = false } = {}) {
+  list({ q = '', field = '', kind = '', sort = 'relevancia', limit = 60, offset = 0, ids = null, favorite = false } = {}) {
     const where = [];
     const params = [];
     let from = 'books b';
     let order = SORTS[sort] || SORTS.recentes;
-    const fts = toFtsQuery(q);
+    if (!SEARCH_FIELDS[field]) field = '';
+    let fts = field === 'isbn' ? '' : toFtsQuery(q);
+    if (fts && field) fts = `{${SEARCH_FIELDS[field].join(' ')}} : (${fts})`;
+    if (field === 'isbn') {
+      const d = String(q).replace(/[^0-9xX]/g, '');
+      if (d) { where.push("replace(replace(coalesce(b.isbn,''),'-',''),' ','') LIKE ?"); params.push(`%${d}%`); }
+    }
     if (fts) {
       from = 'books_fts f JOIN books b ON b.id = f.rowid';
       where.push('books_fts MATCH ?');
@@ -166,7 +209,11 @@ export class Library {
     const items = this.db
       .prepare(`SELECT b.* FROM ${from} ${w} ORDER BY ${order} LIMIT ? OFFSET ?`)
       .all(...params, Math.min(Math.max(+limit || 60, 1), 500), Math.max(+offset || 0, 0));
-    return { total, items };
+    if (!String(q).trim()) return { total, items };
+    // os exatos vão para a frente
+    const exact = items.filter((b) => isExact(b, field, q)).map((b) => b.id);
+    if (exact.length && !SORTS[sort]) items.sort((a, b) => exact.includes(b.id) - exact.includes(a.id));
+    return { total, items, field, exact };
   }
 
   all() {

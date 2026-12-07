@@ -62,7 +62,7 @@ function grain(g, w, h, amount, seed) {
   g.putImageData(im, 0, 0);
 }
 
-// Capa da frente: composição tipográfica com uma forma geométrica, no estilo das coleções clássicas
+// Capa da frente: encadernação de tecido com filetes dourados, título centrado, como os livros de capa dura
 export function coverTexture(renderer, book) {
   const W = 640;
   const H = 940;
@@ -70,43 +70,48 @@ export function coverTexture(renderer, book) {
   const { bg, ink, accent, title, author, year } = book;
   g.fillStyle = bg;
   g.fillRect(0, 0, W, H);
-  const r = rnd(book.seed);
-  // forma
-  g.fillStyle = accent;
-  const kind = book.seed % 3;
-  if (kind === 0) {
+  // leve sombra perto da dobradiça e luz no meio, como tecido esticado sobre papelão
+  const shade = g.createLinearGradient(0, 0, W, 0);
+  shade.addColorStop(0, 'rgba(0,0,0,.28)');
+  shade.addColorStop(0.08, 'rgba(0,0,0,.05)');
+  shade.addColorStop(0.5, 'rgba(255,255,255,.04)');
+  shade.addColorStop(1, 'rgba(0,0,0,.12)');
+  g.fillStyle = shade;
+  g.fillRect(0, 0, W, H);
+  // filetes dourados
+  g.strokeStyle = accent;
+  g.lineWidth = 5;
+  g.strokeRect(W * 0.08, H * 0.06, W * 0.84, H * 0.88);
+  g.lineWidth = 2;
+  g.strokeRect(W * 0.1, H * 0.075, W * 0.8, H * 0.85);
+  // pequeno florão entre o autor e o título
+  const ornament = (y) => {
+    g.fillStyle = accent;
     g.beginPath();
-    g.arc(W * 0.68, H * 0.3, W * 0.2, 0, Math.PI * 2);
-    g.fill();
-  } else if (kind === 1) {
-    g.fillRect(W * 0.1, H * 0.12, W * 0.8, H * 0.012);
-    g.fillRect(W * 0.1, H * 0.58, W * 0.8, H * 0.006);
-    g.beginPath();
-    g.moveTo(W * 0.1, H * 0.5);
-    g.lineTo(W * 0.5, H * 0.18);
-    g.lineTo(W * 0.9, H * 0.5);
-    g.closePath();
-    g.globalAlpha = 0.9;
-    g.fill();
-    g.globalAlpha = 1;
-  } else {
-    for (let i = 0; i < 7; i++) {
-      g.fillRect(W * 0.1, H * (0.14 + i * 0.045), W * (0.25 + r() * 0.55), H * 0.018);
-    }
-  }
-  // título
-  g.fillStyle = ink;
+    g.moveTo(W / 2, y - 12); g.lineTo(W / 2 + 12, y); g.lineTo(W / 2, y + 12); g.lineTo(W / 2 - 12, y);
+    g.closePath(); g.fill();
+    g.fillRect(W / 2 - 90, y - 1.5, 66, 3);
+    g.fillRect(W / 2 + 24, y - 1.5, 66, 3);
+  };
+  g.textAlign = 'center';
   g.textBaseline = 'alphabetic';
-  g.font = `italic 600 ${W * 0.105}px ${BOOK_FONT}`;
-  const tl = lines(g, title, W * 0.8);
-  tl.forEach((ln, i) => g.fillText(ln, W * 0.1, H * 0.7 + i * W * 0.12));
-  g.font = `600 ${W * 0.042}px ${UI_FONT}`;
-  g.globalAlpha = 0.85;
-  g.fillText(author.toUpperCase(), W * 0.1, H * 0.66 - (tl.length > 1 ? 0 : 0) - W * 0.06);
+  g.fillStyle = accent;
+  g.font = `600 ${W * 0.04}px ${UI_FONT}`;
+  g.fillText(author, W / 2, H * 0.2);
+  ornament(H * 0.27);
+  g.fillStyle = ink;
+  let size = W * 0.11;
+  g.font = `600 ${size}px ${BOOK_FONT}`;
+  let tl = lines(g, title, W * 0.68);
+  while (tl.length > 3 && size > W * 0.07) { size -= 4; g.font = `600 ${size}px ${BOOK_FONT}`; tl = lines(g, title, W * 0.68); }
+  const top = H * 0.46 - ((tl.length - 1) * size * 1.12) / 2;
+  tl.forEach((ln, i) => g.fillText(ln, W / 2, top + i * size * 1.12));
+  ornament(top + (tl.length - 1) * size * 1.12 + size * 0.9);
+  g.fillStyle = accent;
   g.font = `500 ${W * 0.034}px ${UI_FONT}`;
-  g.fillText(String(year || ''), W * 0.1, H * 0.94);
-  g.globalAlpha = 1;
-  grain(g, W, H, 14, book.seed);
+  if (year) g.fillText(String(year), W / 2, H * 0.88);
+  g.textAlign = 'left';
+  grain(g, W, H, 16, book.seed);
   return tex(c, renderer);
 }
 
@@ -127,10 +132,10 @@ export function spineTexture(renderer, book) {
   g.rotate(Math.PI / 2);
   g.fillStyle = book.ink;
   let size = 46;
-  g.font = `italic 600 ${size}px ${BOOK_FONT}`;
+  g.font = `600 ${size}px ${BOOK_FONT}`;
   while (g.measureText(book.title).width > H * 0.66 && size > 20) {
     size -= 2;
-    g.font = `italic 600 ${size}px ${BOOK_FONT}`;
+    g.font = `600 ${size}px ${BOOK_FONT}`;
   }
   g.textAlign = 'center';
   g.textBaseline = 'middle';

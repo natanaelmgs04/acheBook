@@ -95,15 +95,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .btn.small { min-height: 42px; font-size: .9rem; padding: 0 1em; }
 .btn[disabled] { opacity: .5; cursor: not-allowed; transform: none; }
 
-/* Capa gerada quando o livro não tem foto: cor tirada do título, como uma lombada de editora */
-.gen-cover {
-  position: relative; width: 100%; height: 100%; padding: 12% 10%;
-  display: flex; flex-direction: column; justify-content: space-between;
-  background: var(--c1); color: var(--c2); overflow: hidden;
-}
-.gen-cover::before { content: ''; position: absolute; left: 0; right: 0; top: 58%; height: 4%; background: var(--c3); }
-.gen-cover .t { font-family: var(--font-book); font-style: italic; font-weight: 600; font-size: clamp(.8rem, 1.1vw + .4rem, 1.15rem); line-height: 1.15; position: relative; }
-.gen-cover .a { font-size: .62rem; font-weight: 600; letter-spacing: .02em; opacity: .9; position: relative; }
+/* A capa desenhada (livro sem foto) fica em app.css, junto da estante. */
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .001ms !important; transition-duration: .001ms !important; scroll-behavior: auto !important; }

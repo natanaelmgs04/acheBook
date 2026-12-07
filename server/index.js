@@ -63,8 +63,8 @@ app.get('/api/stats', (req, res) => res.json({ ...lib.stats(), enrich: enricher.
 
 // ---------- livros (CRUD) ----------
 app.get('/api/books', wrap((req, res) => {
-  const { q = '', kind = '', sort, limit, offset, favorite } = req.query;
-  res.json(lib.list({ q, kind, sort, limit, offset, favorite: favorite === '1' }));
+  const { q = '', field = '', kind = '', sort, limit, offset, favorite } = req.query;
+  res.json(lib.list({ q, field, kind, sort, limit, offset, favorite: favorite === '1' }));
 }));
 
 app.get('/api/books/:id', wrap((req, res) => res.json(bookId(req))));

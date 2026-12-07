@@ -12,14 +12,22 @@ Esta primeira versão roda no próprio computador, para uma pessoa (feita para o
 
 Uma janelinha minimizada chamada "acheBook" fica aberta enquanto o programa está ligado. Fechá-la desliga o acheBook.
 
+## Como a busca responde
+
+Acima da caixa de busca dá para escolher onde procurar: **Tudo**, **Título**, **Autor**, **Assunto**, **Editora** ou **ISBN**.
+
+- **Autor** nunca é uma busca exata: traz todos os livros daquele autor (“Você tem 4 livros de C. S. Lewis.”).
+- **Título**, **Assunto**, **Editora** e **ISBN** podem achar o livro exato (“Sim, você tem “O Peregrino”.”) ou só parecidos (“Nenhum com esse título exato, mas achei 2 parecidos.”). Os exatos aparecem primeiro, com um marca-página.
+- **Descrever** usa a IA para quando você não lembra o título.
+
 ## Primeiros passos dentro do app
 
-- **Importar** traz a planilha (`.xlsx` ou `.csv`). As colunas são reconhecidas pelo nome: título e subtítulo (separados por `:`), autoria, dados de publicação (editora, cidade, ano), descrição física (edição, páginas, volume) e ISBN. A coluna de assunto também entra.
-- **Importar** também lê a pasta dos livros digitais (PDF, EPUB, MOBI, DOC e outros). Subpastas viram assuntos e o nome do arquivo vira autor e título. Nada é movido nem apagado.
+- **Trazer livros** traz a planilha (`.xlsx` ou `.csv`). As colunas são reconhecidas pelo nome: título e subtítulo (separados por `:`), autoria, dados de publicação (editora, cidade, ano), descrição física (edição, páginas, volume) e ISBN. A coluna de assunto também entra.
+- **Trazer livros** também lê a pasta dos livros digitais (PDF, EPUB, MOBI, DOC e outros). Subpastas viram assuntos e o nome do arquivo vira autor e título. Nada é movido nem apagado.
 - As capas chegam sozinhas pelo ISBN; cada PDF ganha a primeira página como capa.
-- **Configurações** liga a busca por IA, completa capas que faltam e exporta tudo para planilha.
+- **Ajustes** liga a busca por IA, completa capas que faltam e exporta tudo para planilha.
 
-Para experimentar sem a planilha de verdade, use `samples/biblioteca-do-vovo.xlsx` (24 livros) e a pasta `samples/digitais` (11 livros de domínio público).
+Para experimentar sem a planilha de verdade, use `samples/biblioteca-do-vovo.xlsx` (26 livros de literatura cristã) e a pasta `samples/digitais` (11 clássicos cristãos de domínio público).
 
 ## Busca por IA (Gemini ou Claude)
 

@@ -1,4 +1,4 @@
-// Gera samples/biblioteca-do-vovo.xlsx: uma planilha de exemplo no formato que o Natanael descreveu
+// Gera samples/biblioteca-do-vovo.xlsx: uma planilha de exemplo de literatura cristã no formato que o Natanael descreveu
 // (título: subtítulo, autoria, dados de publicação, descrição física, ISBN), com edições reais
 // encontradas na Open Library / BrasilAPI, para testar o acheBook sem os dados do avô.
 // Uso: node scripts/build-sample-sheet.mjs
@@ -7,30 +7,32 @@ import fs from 'node:fs';
 import { lookupIsbn } from '../server/covers.js';
 
 const BOOKS = [
-  ['Dom Casmurro', 'Machado de Assis', 'Estante da sala, prateleira 1', 'Romance brasileiro'],
-  ['Memórias Póstumas de Brás Cubas', 'Machado de Assis', 'Estante da sala, prateleira 1', 'Romance brasileiro'],
-  ['Grande Sertão: Veredas', 'João Guimarães Rosa', 'Estante da sala, prateleira 1', 'Romance brasileiro'],
-  ['Vidas Secas', 'Graciliano Ramos', 'Estante da sala, prateleira 2', 'Romance regionalista'],
-  ['Capitães da Areia', 'Jorge Amado', 'Estante da sala, prateleira 2', 'Romance brasileiro'],
-  ['Gabriela, Cravo e Canela', 'Jorge Amado', 'Estante da sala, prateleira 2', 'Romance brasileiro'],
-  ['O Quinze', 'Rachel de Queiroz', 'Estante da sala, prateleira 2', 'Romance regionalista'],
-  ['A Hora da Estrela', 'Clarice Lispector', 'Escritório, armário de vidro', 'Romance brasileiro'],
-  ['O Tempo e o Vento', 'Erico Verissimo', 'Escritório, armário de vidro', 'Romance histórico'],
-  ['Os Sertões', 'Euclides da Cunha', 'Escritório, armário de vidro', 'História do Brasil'],
-  ['Casa-Grande & Senzala', 'Gilberto Freyre', 'Escritório, prateleira de cima', 'Sociologia'],
-  ['Raízes do Brasil', 'Sérgio Buarque de Holanda', 'Escritório, prateleira de cima', 'História do Brasil'],
-  ['Cem Anos de Solidão', 'Gabriel García Márquez', 'Quarto, criado-mudo', 'Romance latino-americano'],
-  ['Ensaio sobre a Cegueira', 'José Saramago', 'Quarto, criado-mudo', 'Romance português'],
-  ['O Pequeno Príncipe', 'Antoine de Saint-Exupéry', 'Quarto dos netos', 'Infantojuvenil'],
-  ['1984', 'George Orwell', 'Estante da sala, prateleira 3', 'Ficção científica'],
-  ['A Revolução dos Bichos', 'George Orwell', 'Estante da sala, prateleira 3', 'Fábula política'],
-  ['Dom Quixote', 'Miguel de Cervantes', 'Estante da sala, prateleira 3', 'Clássico universal'],
-  ['O Alquimista', 'Paulo Coelho', 'Quarto, criado-mudo', 'Romance brasileiro'],
-  ['Sapiens: Uma Breve História da Humanidade', 'Yuval Noah Harari', 'Escritório, prateleira de cima', 'História'],
-  ['O Hobbit', 'J. R. R. Tolkien', 'Quarto dos netos', 'Fantasia'],
-  ['Morte e Vida Severina', 'João Cabral de Melo Neto', 'Escritório, armário de vidro', 'Poesia'],
-  ['Antologia Poética', 'Carlos Drummond de Andrade', 'Escritório, armário de vidro', 'Poesia'],
-  ['Mar Morto', 'Jorge Amado', 'Estante da sala, prateleira 2', 'Romance brasileiro'],
+  ['Bíblia Sagrada: Almeida Revista e Atualizada', 'João Ferreira de Almeida (trad.)', 'Bíblias'],
+  ['Cristianismo Puro e Simples', 'C. S. Lewis', 'Apologética'],
+  ['Cartas de um Diabo a seu Aprendiz', 'C. S. Lewis', 'Vida cristã'],
+  ['O Problema do Sofrimento', 'C. S. Lewis', 'Apologética'],
+  ['As Crônicas de Nárnia', 'C. S. Lewis', 'Literatura cristã infantojuvenil'],
+  ['O Peregrino', 'John Bunyan', 'Clássicos da fé'],
+  ['O Conhecimento de Deus', 'J. I. Packer', 'Teologia'],
+  ['O Conhecimento do Santo', 'A. W. Tozer', 'Teologia devocional'],
+  ['À Procura de Deus', 'A. W. Tozer', 'Vida cristã'],
+  ['Teologia Sistemática', 'Wayne Grudem', 'Teologia'],
+  ['Institutas da Religião Cristã', 'João Calvino', 'Teologia'],
+  ['Confissões', 'Santo Agostinho', 'Clássicos da fé'],
+  ['Discipulado', 'Dietrich Bonhoeffer', 'Vida cristã'],
+  ['Celebração da Disciplina', 'Richard J. Foster', 'Espiritualidade'],
+  ['O Deus Pródigo', 'Timothy Keller', 'Evangelho'],
+  ['A Fé na Era do Ceticismo', 'Timothy Keller', 'Apologética'],
+  ['Maravilhosa Graça', 'Philip Yancey', 'Vida cristã'],
+  ['O Jesus que Eu Nunca Conheci', 'Philip Yancey', 'Vida de Jesus'],
+  ['O Refúgio Secreto', 'Corrie ten Boom', 'Biografia cristã'],
+  ['Mananciais no Deserto', 'L. B. Cowman', 'Devocional'],
+  ['Em Seus Passos o que Faria Jesus?', 'Charles M. Sheldon', 'Romance cristão'],
+  ['Uma Vida com Propósitos', 'Rick Warren', 'Vida cristã'],
+  ['A Oração do Senhor', 'R. C. Sproul', 'Oração'],
+  ['Ortodoxia', 'G. K. Chesterton', 'Apologética'],
+  ['Hudson Taylor: O Segredo Espiritual', 'Howard e Geraldine Taylor', 'Biografia cristã'],
+  ['Comentário Bíblico Moody', 'Charles F. Pfeiffer', 'Estudo bíblico'],
 ];
 
 async function findBrazilianIsbn(title, author) {
@@ -41,7 +43,7 @@ async function findBrazilianIsbn(title, author) {
 }
 
 const rows = [];
-for (const [title, author, , subject] of BOOKS) {
+for (const [title, author, subject] of BOOKS) {
   const candidates = await findBrazilianIsbn(title.split(':')[0], author);
   let row = null;
   for (const isbn of candidates.slice(0, 6)) {

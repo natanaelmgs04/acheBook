@@ -110,3 +110,31 @@ test('lê a pasta de digitais sem alterar nada', async () => {
   assert.deepEqual(parseFileName('Os_Sertoes.pdf'), { title: 'Os Sertoes' });
   await assert.rejects(scanFolder(path.join(dir, 'nao-existe')));
 });
+
+test('busca por campo: autor traz vários, título e ISBN podem ser exatos', () => {
+  const lib = openDb();
+  lib.create({ title: 'Cristianismo Puro e Simples', authors: 'C. S. Lewis', subjects: 'Apologética' });
+  lib.create({ title: 'Cartas de um Diabo a seu Aprendiz', authors: 'C. S. Lewis', subjects: 'Ficção' });
+  const p = lib.create({ title: 'O Peregrino', authors: 'John Bunyan', subjects: 'Alegoria; Clássicos', isbn: '9788573251984' });
+  lib.create({ title: 'Peregrino Russo', authors: 'Anônimo', publisher: 'Paulus' });
+  lib.create({ title: 'Livro sobre Lewis', authors: 'Outro Autor', description: 'um estudo de C. S. Lewis' });
+
+  const byAuthor = lib.list({ q: 'lewis', field: 'autor' });
+  assert.equal(byAuthor.total, 2);
+  assert.deepEqual(byAuthor.exact, []);
+
+  const byTitle = lib.list({ q: 'o peregrino', field: 'titulo' });
+  assert.equal(byTitle.total, 2);
+  assert.deepEqual(byTitle.exact, [p.id]);
+  assert.equal(byTitle.items[0].id, p.id);
+
+  const loose = lib.list({ q: 'peregri', field: 'titulo' });
+  assert.equal(loose.total, 2);
+  assert.deepEqual(loose.exact, []);
+
+  assert.deepEqual(lib.list({ q: '978-85-7325-198-4', field: 'isbn' }).exact, [p.id]);
+  assert.equal(lib.list({ q: '978-00-0000-000-0', field: 'isbn' }).total, 0);
+  assert.equal(lib.list({ q: 'paulus', field: 'editora' }).exact.length, 1);
+  assert.equal(lib.list({ q: 'classicos', field: 'assunto' }).total, 1);
+  assert.equal(lib.list({ q: 'lewis' }).total, 3);
+});

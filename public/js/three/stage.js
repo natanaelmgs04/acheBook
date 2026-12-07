@@ -15,11 +15,13 @@ export const state = {
   lamp: 0, // abajur aceso
   digital: 0, // folhas de PDF virando livros
   dim: 0, // os outros livros apagam durante a busca
-  pullA: 0, // "Vidas Secas" sai da estante
+  pullAuthor: 0, // os livros do C. S. Lewis avançam juntos
+  pullA: 0, // "O Peregrino" sai da estante
   found: 0, // fita do marca-página
   sweep: 0, // facho que procura e não acha
   sweepOn: 0,
-  pullB: 0, // "Quincas Borba" sai da estante
+  pullSubject: 0, // os devocionais avançam juntos
+  pullB: 0, // "A Imitação de Cristo" sai da estante
   open: 0, // e abre
   exit: 0, // a cena escurece no fim da história
 };
@@ -31,25 +33,31 @@ const CLOTH = [
   ['#B9503A', '#F6F1E7', '#1B1F3B'], ['#1C1C22', '#E8DCC2', '#C8A45A'], ['#C9A227', '#1B1F3B', '#6E2230'],
   ['#4B2A44', '#EADCC0', '#D9B871'], ['#CDB48E', '#2A2620', '#6E2230'], ['#33415C', '#F1E7D0', '#2EC4A0'],
 ];
+// [título, autor, ano, grupo] — grupo "L" = livros do C. S. Lewis (busca por autor),
+// "D" = devocionais (busca por assunto). Ficam espalhados, como numa estante de verdade.
 const TITLES = [
-  ['Dom Casmurro', 'Machado de Assis', 1899], ['Iracema', 'José de Alencar', 1865], ['O Cortiço', 'Aluísio Azevedo', 1890],
-  ['O Guarani', 'José de Alencar', 1857], ['Senhora', 'José de Alencar', 1875], ['O Ateneu', 'Raul Pompeia', 1888],
-  ['A Moreninha', 'Joaquim Manuel de Macedo', 1844], ['Os Sertões', 'Euclides da Cunha', 1902], ['Macunaíma', 'Mário de Andrade', 1928],
-  ['Urupês', 'Monteiro Lobato', 1918], ['Helena', 'Machado de Assis', 1876], ['Vidas Secas', 'Graciliano Ramos', 1938],
-  ['Canaã', 'Graça Aranha', 1902], ['Inocência', 'Visconde de Taunay', 1872], ['Lucíola', 'José de Alencar', 1862],
-  ['O Mulato', 'Aluísio Azevedo', 1881], ['Esaú e Jacó', 'Machado de Assis', 1904], ['Quincas Borba', 'Machado de Assis', 1891],
-  ['Os Maias', 'Eça de Queirós', 1888], ['O Primo Basílio', 'Eça de Queirós', 1878], ['Os Lusíadas', 'Luís de Camões', 1572],
-  ['Broquéis', 'Cruz e Sousa', 1893], ['Eu', 'Augusto dos Anjos', 1912], ['Noite na Taverna', 'Álvares de Azevedo', 1855],
-  ['A Escrava Isaura', 'Bernardo Guimarães', 1875], ['Memórias Póstumas de Brás Cubas', 'Machado de Assis', 1881],
+  ['Bíblia Sagrada', 'João Ferreira de Almeida', 1969], ['Institutas da Religião Cristã', 'João Calvino', 1536],
+  ['Cristianismo Puro e Simples', 'C. S. Lewis', 1952, 'L'], ['Mananciais no Deserto', 'L. B. Cowman', 1925, 'D'],
+  ['O Conhecimento de Deus', 'J. I. Packer', 1973], ['Confissões', 'Agostinho de Hipona', 398],
+  ['O Problema do Sofrimento', 'C. S. Lewis', 1940, 'L'], ['Discipulado', 'Dietrich Bonhoeffer', 1937],
+  ['Tudo para Ele', 'Oswald Chambers', 1927, 'D'], ['O Peregrino', 'John Bunyan', 1678],
+  ['O Conhecimento do Santo', 'A. W. Tozer', 1961], ['Teologia Sistemática', 'Wayne Grudem', 1994],
+  ['Cartas de um Diabo a seu Aprendiz', 'C. S. Lewis', 1942, 'L'], ['Celebração da Disciplina', 'Richard Foster', 1978],
+  ['Dia a Dia com Spurgeon', 'Charles Spurgeon', 1865, 'D'], ['O Deus Pródigo', 'Timothy Keller', 2008],
+  ['A Imitação de Cristo', 'Tomás de Kempis', 1418], ['Maravilhosa Graça', 'Philip Yancey', 1997],
+  ['As Crônicas de Nárnia', 'C. S. Lewis', 1950, 'L'], ['O Refúgio Secreto', 'Corrie ten Boom', 1971],
+  ['Pão Diário', 'Ministérios RBC', 1956, 'D'], ['Ortodoxia', 'G. K. Chesterton', 1908],
+  ['Em Seus Passos', 'Charles Sheldon', 1896], ['Cantor Cristão', 'Salomão Ginsburg', 1891],
+  ['Comentário Bíblico Moody', 'Charles Pfeiffer', 1962], ['À Procura de Deus', 'A. W. Tozer', 1948],
 ];
-const DIGITAL = [['Via Láctea', 'Olavo Bilac', 1888], ['Papéis Avulsos', 'Machado de Assis', 1882], ['Primeiros Cantos', 'Gonçalves Dias', 1846], ['Os Escravos', 'Castro Alves', 1883]];
+const DIGITAL = [['Pensamentos', 'Blaise Pascal', 1670], ['Catecismo Menor', 'Martinho Lutero', 1529], ['Sermão da Sexagésima', 'Antônio Vieira', 1655], ['Pecadores nas Mãos de um Deus Irado', 'Jonathan Edwards', 1741]];
 const UPPER = [
-  ['Poesias', 'Olavo Bilac'], ['Contos Fluminenses', 'Machado de Assis'], ['O Seminarista', 'Bernardo Guimarães'], ['Til', 'José de Alencar'],
-  ['Ubirajara', 'José de Alencar'], ['A Normalista', 'Adolfo Caminha'], ['Dona Guidinha do Poço', 'Manuel de Oliveira Paiva'], ['Luzia-Homem', 'Domingos Olímpio'],
-  ['O Coruja', 'Aluísio Azevedo'], ['Ressurreição', 'Machado de Assis'], ['Iaiá Garcia', 'Machado de Assis'], ['Mão e Luva', 'Machado de Assis'],
-  ['Sonetos', 'Antero de Quental'], ['Cartas Chilenas', 'Tomás Antônio Gonzaga'], ['Marília de Dirceu', 'Tomás Antônio Gonzaga'], ['Espumas Flutuantes', 'Castro Alves'],
-  ['A Cidade e as Serras', 'Eça de Queirós'], ['O Crime do Padre Amaro', 'Eça de Queirós'], ['Amor de Perdição', 'Camilo Castelo Branco'], ['Viagens na Minha Terra', 'Almeida Garrett'],
-  ['Clara dos Anjos', 'Lima Barreto'], ['Numa e a Ninfa', 'Lima Barreto'], ['Memorial de Aires', 'Machado de Assis'], ['Várias Histórias', 'Machado de Assis'],
+  ['Bíblia de Estudo de Genebra', 'Cultura Cristã'], ['Harpa Cristã', 'CPAD'], ['Hinário Novo Cântico', 'Cultura Cristã'], ['O Livro dos Mártires', 'John Foxe'],
+  ['Hudson Taylor', 'Howard Taylor'], ['O Segredo de uma Vida Feliz', 'Hannah W. Smith'], ['A Cruz de Cristo', 'John Stott'], ['Cristianismo Básico', 'John Stott'],
+  ['O Pastor Aprovado', 'Richard Baxter'], ['Graça Abundante', 'John Bunyan'], ['O Evangelho Maltrapilho', 'Brennan Manning'], ['Uma História do Cristianismo', 'Justo González'],
+  ['Pregação e Pregadores', 'Martyn Lloyd-Jones'], ['Manual Bíblico', 'Henry Halley'], ['Dicionário Bíblico', 'John Davis'], ['Concordância Bíblica', 'SBB'],
+  ['Atlas Bíblico', 'Editora Vida'], ['Lutero', 'Roland Bainton'], ['Spurgeon', 'Arnold Dallimore'], ['A Vida de David Brainerd', 'Jonathan Edwards'],
+  ['O Jesus que Eu Nunca Conheci', 'Philip Yancey'], ['Uma Vida com Propósitos', 'Rick Warren'], ['A Oração do Senhor', 'R. C. Sproul'], ['Teologia do Antigo Testamento', 'Walter Kaiser'],
 ];
 
 const hash = (n) => {
@@ -97,6 +105,11 @@ export function createStage(canvas, { mobile = false } = {}) {
   key.position.set(-1.0, 5.0, 12.5);
   key.castShadow = false;
   scene.add(key, key.target);
+  // luz larga que acende os livros achados por autor ou assunto
+  const groupLight = new THREE.SpotLight('#FFE2BD', 0, 30, 0.42, 0.7, 1.2);
+  groupLight.position.set(0, 7, 11);
+  groupLight.target.position.set(0, 1.2, 0.8);
+  scene.add(groupLight, groupLight.target);
   const rim = new THREE.DirectionalLight('#8AA0FF', 0.55);
   rim.position.set(6, 5, -6);
   scene.add(rim);
@@ -213,27 +226,29 @@ export function createStage(canvas, { mobile = false } = {}) {
     return { group, mats: [clothMat, spineMat, topMat] };
   }
 
-  const remember = (mats) => mats.forEach((m) => { m.userData.base = m.color.clone(); });
+  const remember = (mats) => mats.forEach((m) => { m.userData.base = m.color.clone(); if (m.sheenColor) m.userData.sheen = m.sheenColor.clone(); });
 
   // estante do meio: a da história
   let x = -SHELF_W / 2 + 0.35;
   const slots = {};
-  TITLES.forEach(([title, author, year], i) => {
+  const groups = { L: [], D: [] };
+  TITLES.forEach(([title, author, year, group], i) => {
     const [bg, ink, accent] = CLOTH[(i * 5 + 3) % CLOTH.length];
     const spec = {
       title, author, year, bg, ink, accent, seed: i * 31 + 7,
       W: 1.55 + hash(i) * 0.25, H: 2.05 + hash(i + 40) * 0.5, D: 0.24 + hash(i + 80) * 0.3,
     };
-    if (title === 'Vidas Secas') Object.assign(spec, { bg: '#C9A06A', ink: '#2A1F14', accent: '#8C3B2A', H: 2.4, D: 0.36 });
-    if (title === 'Quincas Borba') Object.assign(spec, { bg: '#1F2A4A', ink: '#F1E7D0', accent: '#FF6B4A', H: 2.35, D: 0.42 });
+    if (title === 'O Peregrino') Object.assign(spec, { bg: '#2E4A3B', ink: '#EFE4CC', accent: '#D9B871', H: 2.4, D: 0.38 });
+    if (title === 'A Imitação de Cristo') Object.assign(spec, { bg: '#5C1E28', ink: '#F1E7D0', accent: '#D9B871', H: 2.35, D: 0.42 });
+    if (title === 'Bíblia Sagrada') Object.assign(spec, { bg: '#1C1C22', ink: '#D9B871', accent: '#D9B871', H: 2.2, D: 0.62 });
     spec.spineTex = spineTexture(renderer, spec);
-    const featured = title === 'Vidas Secas' || title === 'Quincas Borba';
+    const featured = title === 'O Peregrino' || title === 'A Imitação de Cristo';
     if (featured) {
       spec.coverTex = coverTexture(renderer, spec);
-      if (title === 'Quincas Borba') spec.pageFront = new THREE.MeshStandardMaterial({ map: printedPageTexture(renderer, 41, 'Capítulo I'), roughness: 0.9 });
+      if (title === 'A Imitação de Cristo') spec.pageFront = new THREE.MeshStandardMaterial({ map: printedPageTexture(renderer, 41, 'Livro I'), roughness: 0.9 });
     }
     const made = featured ? fullBook(spec) : liteBook(spec);
-    const lean = !featured && hash(i + 9) > 0.86 ? -0.06 : 0;
+    const lean = !featured && !group && hash(i + 9) > 0.86 ? -0.06 : 0;
     const slotX = x + spec.D / 2;
     made.group.position.set(slotX, 0, 0.05 + hash(i + 3) * 0.12);
     made.group.rotation.set(0, Math.PI / 2, lean);
@@ -242,6 +257,7 @@ export function createStage(canvas, { mobile = false } = {}) {
     const item = { ...made, spec, slot: made.group.position.clone(), featured };
     books.push(item);
     if (featured) slots[title] = item;
+    if (group) { groups[group].push(item); item.glowable = true; }
     dimmable.push(item);
     x += spec.D + 0.035 + (lean ? 0.06 : 0);
   });
@@ -331,7 +347,7 @@ export function createStage(canvas, { mobile = false } = {}) {
   // ---------------- páginas que folheiam no livro aberto ----------------
   const leaves = [];
   {
-    const qb = slots['Quincas Borba'];
+    const qb = slots['A Imitação de Cristo'];
     const { W, H, D } = qb.spec;
     const L = W - 0.14;
     for (let i = 0; i < 9; i++) {
@@ -379,8 +395,8 @@ export function createStage(canvas, { mobile = false } = {}) {
   scene.add(dust);
 
   // ---------------- poses ----------------
-  const heroItem = slots['Vidas Secas'];
-  const qbItem = slots['Quincas Borba'];
+  const heroItem = slots['O Peregrino'];
+  const qbItem = slots['A Imitação de Cristo'];
   const floatPos = mobile ? new THREE.Vector3(0.05, 2.35, 7.4) : new THREE.Vector3(2.35, 0.45, 7.2);
   const floatRot = new THREE.Euler(-0.05, 0.42, 0.03);
   const slotRot = new THREE.Euler(0, Math.PI / 2, 0);
@@ -440,9 +456,11 @@ export function createStage(canvas, { mobile = false } = {}) {
     camera.updateProjectionMatrix();
 
     // luzes
-    lamp.intensity = 380 * S.lamp * (1 - 0.45 * S.dim) * (1 - S.exit);
+    const grp = Math.max(S.pullAuthor, S.pullSubject);
+    lamp.intensity = 380 * S.lamp * (1 - 0.45 * S.dim) * (1 - 0.75 * grp) * (1 - S.exit);
     key.intensity = 140 * (1 - smooth(clamp(S.hero * 1.4))) * (1 - S.exit) + 70 * (S.pullA + S.pullB) * (1 - S.exit);
-    hemi.intensity = 0.06 + 0.3 * S.lamp;
+    groupLight.intensity = 0;
+    hemi.intensity = (0.06 + 0.3 * S.lamp) * (1 - 0.6 * grp);
     scene.environmentIntensity = 0.05 + 0.15 * S.lamp;
     seeker.intensity = 260 * S.sweepOn * (1 - S.exit);
     seeker.target.position.set(lerp(-7.5, 7.5, S.sweep), 1.1, 0.2);
@@ -472,6 +490,19 @@ export function createStage(canvas, { mobile = false } = {}) {
       qbItem.group.rotation.copy(slotRot);
     }
 
+    // busca por autor ou assunto: vários livros avançam juntos, sem sair da estante
+    for (const [key, list] of [['pullAuthor', groups.L], ['pullSubject', groups.D]]) {
+      const k = smooth(clamp(S[key]));
+      list.forEach((it, j) => {
+        const kk = smooth(clamp(S[key] * 1.3 - j * 0.08));
+        it.group.position.set(it.slot.x, it.slot.y + 0.22 * kk, it.slot.z + 1.7 * kk);
+      });
+      void k;
+    }
+    const gl = S.pullAuthor >= S.pullSubject ? groups.L : groups.D;
+    groupLight.target.position.set((gl[0].slot.x + gl.at(-1).slot.x) / 2, 1.2, 1.2);
+    groupLight.position.set(groupLight.target.position.x - 1, 7, 11);
+
     // o livro abre e as folhas passam
     const op = smooth(clamp(S.open));
     qbItem.hinge.rotation.y = -op * 2.75;
@@ -495,10 +526,15 @@ export function createStage(canvas, { mobile = false } = {}) {
     }
 
     // os outros livros apagam durante a busca
-    const dimK = 1 - 0.78 * S.dim;
+    const dimK = 1 - 0.86 * S.dim;
     for (const it of dimmable) {
-      const lit = (it === heroItem && S.pullA > 0) || (it === qbItem && S.pullB > 0) ? 1 : dimK;
-      for (const m of it.mats) if (m.userData.base) m.color.copy(m.userData.base).multiplyScalar(lit);
+      const lit = (it === heroItem && S.pullA > 0) || (it === qbItem && S.pullB > 0) || (S.pullAuthor > 0.02 && groups.L.includes(it)) || (S.pullSubject > 0.02 && groups.D.includes(it)) ? 1 : dimK;
+      const glow = lit === 1 && it.glowable ? 0.55 * grp : 0;
+      for (const m of it.mats) {
+        if (m.userData.base) m.color.copy(m.userData.base).multiplyScalar(lit);
+        if (m.emissive && it.glowable) { if (m.map) m.emissive.setScalar(glow); else m.emissive.copy(m.userData.base).multiplyScalar(glow); if (m.map && !m.emissiveMap) { m.emissiveMap = m.map; m.needsUpdate = true; } }
+        if (m.userData.sheen) m.sheenColor.copy(m.userData.sheen).multiplyScalar(lit);
+      }
     }
 
     // os PDFs voam e viram livros
@@ -541,6 +577,10 @@ export function createStage(canvas, { mobile = false } = {}) {
       hero: heroItem.slot.x,
       qb: qbItem.slot.x,
       digital: (digitalBooks[0].slot.x + digitalBooks[digitalBooks.length - 1].slot.x) / 2,
+      author: groups.L.reduce((a, it) => a + it.slot.x, 0) / groups.L.length,
+      subject: groups.D.reduce((a, it) => a + it.slot.x, 0) / groups.D.length,
+      spanAuthor: groups.L.at(-1).slot.x - groups.L[0].slot.x,
+      spanSubject: groups.D.at(-1).slot.x - groups.D[0].slot.x,
     },
     pause() { running = false; },
     resume() { if (!running) { running = true; requestAnimationFrame(frame); } },

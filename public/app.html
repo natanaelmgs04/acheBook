@@ -3,69 +3,81 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Minha biblioteca · acheBook</title>
+  <title>Minha estante, acheBook</title>
   <link rel="icon" href="/img/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/css/brand.css">
   <link rel="stylesheet" href="/css/app.css">
-  <script>document.documentElement.dataset.theme = localStorage.getItem('achebook-theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');</script>
+  <script>document.documentElement.dataset.theme = localStorage.getItem('achebook-theme') || 'dark';</script>
 </head>
 <body>
   <a class="sr-only" href="#conteudo">Ir para a biblioteca</a>
   <header class="top">
     <a class="logo" href="/" aria-label="acheBook, página de apresentação"><b>ache</b><i>Book</i></a>
     <nav class="top-nav" aria-label="Seções">
-      <button class="nav-btn is-on" data-view="biblioteca">Biblioteca</button>
-      <button class="nav-btn" data-view="importar">Importar</button>
-      <button class="nav-btn" data-view="ajustes">Configurações</button>
+      <button class="nav-btn is-on" data-view="biblioteca" aria-current="page">Estante</button>
+      <button class="nav-btn" data-view="importar">Trazer livros</button>
+      <button class="nav-btn" data-view="ajustes">Ajustes</button>
     </nav>
     <div class="top-actions">
-      <button class="icon-btn" id="theme" aria-label="Alternar modo escuro" title="Modo claro ou escuro">
-        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9Z"/></svg>
+      <button class="icon-btn" id="theme" aria-label="Alternar entre claro e escuro" title="Claro ou escuro">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9Z"/></svg>
       </button>
-      <button class="btn coral" id="add-book">
-        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z"/></svg>
-        Adicionar livro
+      <button class="btn brass" id="add-book">
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z"/></svg>
+        <span>Adicionar livro</span>
       </button>
     </div>
   </header>
 
   <main id="conteudo">
-    <!-- BIBLIOTECA -->
-    <section class="view is-on" data-view="biblioteca" aria-labelledby="h-busca">
+    <!-- ESTANTE -->
+    <section class="view is-on" data-view="biblioteca" aria-label="Estante">
       <div class="seek">
-        <h1 id="h-busca" class="seek-title">O que você quer achar hoje?</h1>
-        <form class="seek-box" id="seek-form" role="search">
-          <svg class="seek-ico" viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path fill="currentColor" d="M10 3a7 7 0 0 1 5.6 11.2l5.1 5.1-1.4 1.4-5.1-5.1A7 7 0 1 1 10 3Zm0 2a5 5 0 1 0 0 10 5 5 0 0 0 0-10Z"/></svg>
-          <label for="q" class="sr-only">Buscar na biblioteca</label>
-          <input id="q" name="q" type="search" autocomplete="off" placeholder="Título, autor, assunto ou editora…">
-          <button type="button" class="seek-ai" id="ai-toggle" aria-pressed="false" title="Descrever o livro com suas palavras e deixar a IA achar">
-            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 2l1.9 5.6L19.5 9.5l-5.6 1.9L12 17l-1.9-5.6L4.5 9.5l5.6-1.9zM19 14l.9 2.6 2.6.9-2.6.9L19 21l-.9-2.6-2.6-.9 2.6-.9z"/></svg>
-            <span>Perguntar à IA</span>
+        <div class="fields" role="tablist" aria-label="Procurar por">
+          <button role="tab" class="field is-on" aria-selected="true" data-field="">Tudo</button>
+          <button role="tab" class="field" aria-selected="false" data-field="titulo">Título</button>
+          <button role="tab" class="field" aria-selected="false" data-field="autor">Autor</button>
+          <button role="tab" class="field" aria-selected="false" data-field="assunto">Assunto</button>
+          <button role="tab" class="field" aria-selected="false" data-field="editora">Editora</button>
+          <button role="tab" class="field" aria-selected="false" data-field="isbn">ISBN</button>
+          <button role="tab" class="field field-ai" aria-selected="false" data-field="ia" id="ai-toggle">
+            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M12 2l1.9 5.6L19.5 9.5l-5.6 1.9L12 17l-1.9-5.6L4.5 9.5l5.6-1.9zM19 14l.9 2.6 2.6.9-2.6.9L19 21l-.9-2.6-2.6-.9 2.6-.9z"/></svg>
+            Descrever
           </button>
+        </div>
+        <form class="seek-box" id="seek-form" role="search">
+          <svg class="seek-ico" viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path fill="currentColor" d="M10 3a7 7 0 0 1 5.6 11.2l5.1 5.1-1.4 1.4-5.1-5.1A7 7 0 1 1 10 3Zm0 2a5 5 0 1 0 0 10 5 5 0 0 0 0-10Z"/></svg>
+          <label for="q" class="sr-only">Procurar na estante</label>
+          <input id="q" name="q" type="search" autocomplete="off" placeholder="Título, autor, assunto, editora ou ISBN">
+          <button type="submit" class="seek-go" id="seek-go" hidden>Procurar</button>
         </form>
-        <p class="seek-hint" id="seek-hint">Digite e os livros aparecem na hora. Acentos e letras maiúsculas não importam.</p>
+        <p class="seek-hint" id="seek-hint">Autor mostra todos os livros dele. Título, assunto, editora e ISBN dizem se você tem exatamente aquele livro.</p>
       </div>
 
-      <div class="ai-answer" id="ai-answer" hidden aria-live="polite"></div>
+      <div class="answer" id="answer" aria-live="polite">
+        <p class="answer-line" id="answer-line"></p>
+        <p class="answer-sub" id="answer-sub"></p>
+      </div>
+      <div class="ai-answer" id="ai-answer" hidden></div>
 
       <div class="toolbar">
-        <div class="chips" role="radiogroup" aria-label="Mostrar">
-          <button class="chip is-on" role="radio" aria-checked="true" data-kind="">Todos <span id="n-all"></span></button>
-          <button class="chip" role="radio" aria-checked="false" data-kind="fisico">De papel <span id="n-fis"></span></button>
-          <button class="chip" role="radio" aria-checked="false" data-kind="digital">Digitais <span id="n-dig"></span></button>
-          <button class="chip" role="radio" aria-checked="false" data-kind="fav">Favoritos <span id="n-fav"></span></button>
+        <div class="kinds" role="radiogroup" aria-label="Mostrar">
+          <button class="kind is-on" role="radio" aria-checked="true" data-kind="">Todos <span id="n-all"></span></button>
+          <button class="kind" role="radio" aria-checked="false" data-kind="fisico">De papel <span id="n-fis"></span></button>
+          <button class="kind" role="radio" aria-checked="false" data-kind="digital">Digitais <span id="n-dig"></span></button>
+          <button class="kind" role="radio" aria-checked="false" data-kind="fav">Favoritos <span id="n-fav"></span></button>
         </div>
-        <label class="sort">Ordenar por
+        <label class="sort"><span>Ordem</span>
           <select id="sort">
-            <option value="recentes">Adicionados por último</option>
-            <option value="titulo">Título (A–Z)</option>
-            <option value="autor">Autor (A–Z)</option>
-            <option value="ano">Ano (mais novos)</option>
+            <option value="recentes">Últimos que chegaram</option>
+            <option value="titulo">Título, de A a Z</option>
+            <option value="autor">Autor, de A a Z</option>
+            <option value="ano">Ano, mais novos primeiro</option>
           </select>
         </label>
       </div>
 
-      <p class="result-count" id="result-count" aria-live="polite"></p>
+      <p class="result-count sr-only" id="result-count" aria-live="polite"></p>
       <div class="shelves" id="shelves"></div>
       <div class="empty" id="empty" hidden></div>
       <div class="more"><button class="btn ghost" id="more" hidden>Mostrar mais livros</button></div>
@@ -106,7 +118,7 @@
             <ul class="picker-list" id="picker-list"></ul>
             <div class="picker-foot">
               <span id="picker-count"></span>
-              <button class="btn mint" id="scan" disabled>Ler esta pasta</button>
+              <button class="btn brass" id="scan" disabled>Ler esta pasta</button>
             </div>
           </div>
           <div id="folder-result" aria-live="polite"></div>
@@ -117,15 +129,15 @@
 
     <!-- CONFIGURAÇÕES -->
     <section class="view" data-view="ajustes" aria-labelledby="h-aj">
-      <h1 id="h-aj" class="page-title">Configurações</h1>
+      <h1 id="h-aj" class="page-title">Ajustes</h1>
       <div class="settings">
         <article class="set">
-          <h2>Busca por IA</h2>
-          <p>Com a busca por IA, dá para descrever o livro do jeito que você lembra: “aquele do Jorge Amado que se passa na Bahia”. Ela usa o Claude, da Anthropic, e precisa de uma chave de API (cada busca custa alguns centavos). O catálogo é enviado à Anthropic só no momento da busca.</p>
+          <h2>Descrever o livro</h2>
+          <p>Quando você não lembra o título, dá para descrever do jeito que lembra: “aquele livro antigo de um monge sobre seguir Jesus”. Quem procura é uma IA (Gemini, do Google, ou Claude, da Anthropic), com uma chave de API. A lista dos seus livros só sai do computador no momento dessa busca.</p>
           <p class="status" id="ai-status"></p>
           <form id="ai-form" class="row">
             <label for="ai-key" class="sr-only">Chave da API da Anthropic</label>
-            <input id="ai-key" type="password" placeholder="Cole aqui a chave (começa com sk-ant-)" autocomplete="off">
+            <input id="ai-key" type="password" placeholder="Cole aqui a chave da API" autocomplete="off">
             <button class="btn" type="submit">Salvar chave</button>
           </form>
           <button class="btn ghost small" id="ai-remove" hidden>Remover chave</button>
@@ -200,14 +212,14 @@
       </fieldset>
       <fieldset>
         <legend>Mais informações</legend>
-        <label class="f"><span>Assuntos</span><input name="subjects" placeholder="Romance, Bahia, Modernismo"></label>
+        <label class="f"><span>Assuntos</span><input name="subjects" placeholder="Devocional, Oração, Vida cristã"></label>
         <label class="f"><span>Sinopse</span><textarea name="description" rows="3"></textarea></label>
         <label class="f"><span>Minhas anotações</span><textarea name="notes" rows="2" placeholder="Presente da Maria, emprestado ao João…"></textarea></label>
       </fieldset>
       <p class="form-error" id="form-error" role="alert"></p>
       <footer class="form-foot">
         <button type="button" class="btn ghost" data-close>Cancelar</button>
-        <button type="submit" class="btn coral" id="form-save">Salvar livro</button>
+        <button type="submit" class="btn brass" id="form-save">Salvar livro</button>
       </footer>
     </form>
   </dialog>

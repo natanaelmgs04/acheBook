@@ -37,7 +37,7 @@
 
       <div class="beat beat-hero" data-beat="0">
         <h1>Todo livro que você tem, achado em segundos.</h1>
-        <p>Os livros de papel e os arquivos do computador numa busca só. Você digita do jeito que lembra e o acheBook responde se o livro está com você.</p>
+        <p>Os livros de papel e os arquivos do computador numa busca só. Procure por título, autor, assunto, editora ou ISBN, e o acheBook responde se o livro está com você.</p>
         <a class="l-cta" href="/app">Abrir minha biblioteca</a>
         <span class="l-scroll">Role para ver</span>
       </div>
@@ -53,22 +53,35 @@
       </div>
 
       <div class="beat beat-search" data-beat="3">
-        <div class="query"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M10 3a7 7 0 0 1 5.6 11.2l5.1 5.1-1.4 1.4-5.1-5.1A7 7 0 1 1 10 3Zm0 2a5 5 0 1 0 0 10 5 5 0 0 0 0-10Z"/></svg><span data-type="graciliano"></span></div>
-        <h2 class="answer yes">Sim, você tem.</h2>
-        <p><b>Vidas Secas</b>, de Graciliano Ramos. Livro de papel.</p>
+        <div class="query"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M10 3a7 7 0 0 1 5.6 11.2l5.1 5.1-1.4 1.4-5.1-5.1A7 7 0 1 1 10 3Zm0 2a5 5 0 1 0 0 10 5 5 0 0 0 0-10Z"/></svg><span class="field-tag">Autor</span><span data-type="lewis"></span></div>
+        <h2 class="answer yes">Você tem 4 livros de C. S. Lewis.</h2>
+        <p>Procurar pelo autor traz todos os livros dele que estão com você, de papel e digitais.</p>
       </div>
 
       <div class="beat beat-search" data-beat="4">
-        <div class="query"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M10 3a7 7 0 0 1 5.6 11.2l5.1 5.1-1.4 1.4-5.1-5.1A7 7 0 1 1 10 3Zm0 2a5 5 0 1 0 0 10 5 5 0 0 0 0-10Z"/></svg><span data-type="ulysses"></span></div>
-        <h2 class="answer no">Esse você ainda não tem.</h2>
-        <p>Antes de comprar de novo, uma busca de dois segundos.</p>
+        <div class="query"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M10 3a7 7 0 0 1 5.6 11.2l5.1 5.1-1.4 1.4-5.1-5.1A7 7 0 1 1 10 3Zm0 2a5 5 0 1 0 0 10 5 5 0 0 0 0-10Z"/></svg><span class="field-tag">Título</span><span data-type="o peregrino"></span></div>
+        <h2 class="answer yes">Sim, você tem <i>O Peregrino</i>.</h2>
+        <p>Pelo título inteiro ou só por um pedaço dele: “peregrino” também acha.</p>
       </div>
 
       <div class="beat beat-search" data-beat="5">
-        <div class="query ai"><span class="ai-tag">IA</span><span data-type="o do bruxo do Cosme Velho com o cachorro"></span></div>
-        <h2 class="answer yes">Esqueceu o título? Descreva.</h2>
-        <p>A busca por IA encontrou <b>Quincas Borba</b>, de Machado de Assis, entre os seus livros.</p>
+        <div class="query"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M10 3a7 7 0 0 1 5.6 11.2l5.1 5.1-1.4 1.4-5.1-5.1A7 7 0 1 1 10 3Zm0 2a5 5 0 1 0 0 10 5 5 0 0 0 0-10Z"/></svg><span class="field-tag">Assunto</span><span data-type="devocional"></span></div>
+        <h2 class="answer yes">Você tem 4 devocionais.</h2>
+        <p>Assunto e editora juntam os livros parecidos. Bom para escolher a leitura do dia.</p>
       </div>
+
+      <div class="beat beat-search" data-beat="6">
+        <div class="query"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M10 3a7 7 0 0 1 5.6 11.2l5.1 5.1-1.4 1.4-5.1-5.1A7 7 0 1 1 10 3Zm0 2a5 5 0 1 0 0 10 5 5 0 0 0 0-10Z"/></svg><span class="field-tag">ISBN</span><span data-type="978-85-7325-198-4"></span></div>
+        <h2 class="answer no">Esse você ainda não tem.</h2>
+        <p>O ISBN é exato. Antes de comprar um livro, uma busca de dois segundos evita levar outro igual.</p>
+      </div>
+
+      <div class="beat beat-search" data-beat="7">
+        <div class="query"><span class="field-tag ai">IA</span><span data-type="aquele livro antigo de um monge sobre seguir Jesus"></span></div>
+        <h2 class="answer yes">Esqueceu o título? Descreva.</h2>
+        <p>A busca por IA achou <b>A Imitação de Cristo</b>, de Tomás de Kempis, entre os seus livros.</p>
+      </div>
+
     </section>
 
     <section class="reveal-sec" aria-label="Para quem é">
@@ -79,7 +92,7 @@
       <h2 id="h-screen">Uma tela só, do jeito que dá para ler sem óculos.</h2>
       <div class="screen-wrap">
         <figure class="screen" id="screen">
-          <img src="/img/app-shot.png" alt="A biblioteca do acheBook com as capas dos livros, a caixa de busca e os filtros De papel e Digitais." width="1920" height="1080" loading="lazy">
+          <img src="/img/app-shot.png" alt="A estante do acheBook: busca por título, autor, assunto, editora ou ISBN, e os livros em pé nas prateleiras de madeira." width="1920" height="1080" loading="lazy">
         </figure>
       </div>
     </section>
