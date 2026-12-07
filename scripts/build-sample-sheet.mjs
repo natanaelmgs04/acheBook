@@ -41,7 +41,7 @@ async function findBrazilianIsbn(title, author) {
 }
 
 const rows = [];
-for (const [title, author, shelf, subject] of BOOKS) {
+for (const [title, author, , subject] of BOOKS) {
   const candidates = await findBrazilianIsbn(title.split(':')[0], author);
   let row = null;
   for (const isbn of candidates.slice(0, 6)) {
@@ -54,7 +54,7 @@ for (const [title, author, shelf, subject] of BOOKS) {
   const info = row?.info || {};
   const pub = [info.publisher, info.place, info.year].filter(Boolean).join(', ');
   const fis = [info.pages ? `${info.pages} p.` : null].filter(Boolean).join(', ');
-  rows.push([title, author, pub, fis, row ? row.isbn.replace(/^(\d{3})(\d{2})(\d{4})(\d{3})(\d)$/, '$1-$2-$3-$4-$5') : '', shelf, subject]);
+  rows.push([title, author, pub, fis, row ? row.isbn.replace(/^(\d{3})(\d{2})(\d{4})(\d{3})(\d)$/, '$1-$2-$3-$4-$5') : '', subject]);
   console.log(row ? '✓' : '·', title, row?.isbn || '(sem ISBN)', pub);
 }
 
@@ -62,7 +62,7 @@ const wb = new ExcelJS.Workbook();
 const ws = wb.addWorksheet('Livros físicos');
 ws.addRow(['Biblioteca do vovô — livros físicos']);
 ws.getRow(1).font = { bold: true, size: 14 };
-ws.addRow(['Título e subtítulo', 'Autoria', 'Dados de publicação', 'Descrição física', 'ISBN', 'Estante', 'Assunto']);
+ws.addRow(['Título e subtítulo', 'Autoria', 'Dados de publicação', 'Descrição física', 'ISBN', 'Assunto']);
 ws.getRow(2).font = { bold: true };
 rows.forEach((r) => ws.addRow(r));
 ws.columns.forEach((c, i) => { c.width = [42, 30, 40, 18, 22, 32, 24][i]; });

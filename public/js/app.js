@@ -84,12 +84,12 @@ function renderShelves(append = false) {
   empty.hidden = state.items.length > 0;
   if (!state.items.length) {
     if (state.q || state.kind) {
-      empty.innerHTML = `<h2>Não achei nada com “${esc(state.q || '')}”.</h2><p>Confira a grafia, tente só uma palavra do título ou o sobrenome do autor${state.aiReady ? ', ou descreva o livro e use “Perguntar à IA”' : ''}.</p>`;
+      empty.innerHTML = state.q ? `<h2>Você não tem nenhum livro com “${esc(state.q)}”.</h2><p>Se acha que tem, confira a grafia, tente só uma palavra do título ou o sobrenome do autor${state.aiReady ? ', ou descreva o livro e use “Perguntar à IA”' : ''}.</p>` : `<h2>Nenhum livro neste filtro.</h2><p>Escolha “Todos” para ver a biblioteca inteira.</p>`;
     } else {
-      empty.innerHTML = `<h2>Sua estante está esperando.</h2><p>Traga a planilha dos livros físicos e a pasta dos digitais, ou cadastre um livro agora mesmo.</p><div class="row"><button class="btn coral" data-go="importar">Importar meus livros</button><button class="btn ghost" data-go="novo">Adicionar um livro</button></div>`;
+      empty.innerHTML = `<h2>Sua biblioteca está esperando.</h2><p>Traga a planilha dos livros físicos e a pasta dos digitais, ou cadastre um livro agora mesmo.</p><div class="row"><button class="btn coral" data-go="importar">Importar meus livros</button><button class="btn ghost" data-go="novo">Adicionar um livro</button></div>`;
     }
   }
-  const label = state.why ? '' : state.q ? `${state.total} ${state.total === 1 ? 'livro encontrado' : 'livros encontrados'}` : `${state.total} ${state.total === 1 ? 'livro' : 'livros'}`;
+  const label = state.why ? '' : state.q ? `Sim, você tem ${state.total === 1 ? '1 livro' : `${state.total} livros`} com “${state.q}”.` : `${state.total} ${state.total === 1 ? 'livro' : 'livros'}`;
   $('#result-count').textContent = state.items.length ? label : '';
 }
 
@@ -145,7 +145,7 @@ function setAIMode(on) {
   state.aiMode = on;
   $('#ai-toggle').setAttribute('aria-pressed', on);
   $('.seek-box').classList.toggle('ai-on', on);
-  $('#q').placeholder = on ? 'Descreva o livro: “aquele do Jorge Amado que se passa na Bahia”' : 'Título, autor, assunto, editora, estante…';
+  $('#q').placeholder = on ? 'Descreva o livro: “aquele do Jorge Amado que se passa na Bahia”' : 'Título, autor, assunto ou editora…';
   $('#seek-hint').textContent = on ? `Escreva do jeito que você lembra e aperte Enter. Quem procura é a IA (${AI_NAME()}).` : 'Digite e os livros aparecem na hora. Acentos e letras maiúsculas não importam.';
   $('#q').focus();
   if (!on) refresh();
@@ -164,7 +164,7 @@ async function askAI() {
   const box = $('#ai-answer');
   box.hidden = false;
   box.className = 'ai-answer loading';
-  box.textContent = 'Procurando nas suas estantes…';
+  box.textContent = 'Procurando na sua biblioteca…';
   try {
     const r = await send('/api/search/ai', 'POST', { q });
     box.className = 'ai-answer';
@@ -193,7 +193,7 @@ async function openBook(id) {
   const dlg = $('#sheet');
   const where = b.kind === 'digital'
     ? `<div class="where digital">${ICON_FILE}<div><strong>${b.status === 'sumiu' ? 'O arquivo não está mais na pasta' : `Livro digital (${esc((b.file_type || '').toUpperCase())}${b.file_size ? ', ' + fmtSize(b.file_size) : ''})`}</strong><span>${esc(b.file_path || 'sem arquivo ligado')}</span></div></div>`
-    : `<div class="where">${ICON_SHELF}<div><strong>${esc(b.location || 'Lugar ainda não anotado')}</strong><span>${b.location ? 'É lá que este livro mora.' : 'Edite o livro para anotar em que estante ele está.'}</span></div></div>`;
+    : `<div class="where">${ICON_SHELF}<div><strong>Você tem este livro</strong><span>Livro de papel, na sua biblioteca.</span></div></div>`;
   const pub = [b.publisher, b.place, b.year].filter(Boolean).join(', ');
   const phys = [b.edition ? `${b.edition} edição` : '', b.pages ? `${b.pages} páginas` : '', b.volume ? `volume ${b.volume}` : ''].filter(Boolean).join(', ');
   const canOpen = b.kind === 'digital' && b.file_path && b.status !== 'sumiu';
@@ -301,7 +301,7 @@ function confirmBox(text) {
 
 // ---------- formulário ----------
 const form = $('#book-form');
-const FORM_FIELDS = ['isbn', 'title', 'subtitle', 'authors', 'contributors', 'publisher', 'place', 'year', 'edition', 'pages', 'volume', 'location', 'file_path', 'subjects', 'description', 'notes'];
+const FORM_FIELDS = ['isbn', 'title', 'subtitle', 'authors', 'contributors', 'publisher', 'place', 'year', 'edition', 'pages', 'volume', 'file_path', 'subjects', 'description', 'notes'];
 
 async function openForm(book = null) {
   form.reset();
@@ -315,7 +315,6 @@ async function openForm(book = null) {
   const kind = book?.kind || 'fisico';
   form.querySelector(`input[name=kind][value=${kind}]`).checked = true;
   form.dataset.kind = kind;
-  api('/api/locations').then((locs) => { $('#locations').innerHTML = locs.map((l) => `<option value="${esc(l.location)}">`).join(''); }).catch(() => {});
   $('#form-dlg').showModal();
   form.elements[book ? 'title' : 'isbn'].focus();
 }
@@ -357,7 +356,7 @@ form.addEventListener('submit', async (e) => {
 const FIELD_LABELS = {
   '': '— ignorar —', title: 'Título (ou título: subtítulo)', subtitle: 'Subtítulo', authors: 'Autoria', contributors: 'Coautores, tradutores…',
   publisher: 'Editora', place: 'Cidade', year: 'Ano', edition: 'Edição', pages: 'Páginas', volume: 'Volume ou tomo', isbn: 'ISBN',
-  location: 'Onde está (estante)', subjects: 'Assuntos', description: 'Sinopse', notes: 'Anotações', language: 'Idioma',
+  subjects: 'Assuntos', description: 'Sinopse', notes: 'Anotações', language: 'Idioma',
   pub: 'Dados de publicação (editora, cidade, ano)', fisica: 'Descrição física (edição, páginas, volume)',
 };
 let preview = null;

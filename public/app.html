@@ -37,7 +37,7 @@
         <form class="seek-box" id="seek-form" role="search">
           <svg class="seek-ico" viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path fill="currentColor" d="M10 3a7 7 0 0 1 5.6 11.2l5.1 5.1-1.4 1.4-5.1-5.1A7 7 0 1 1 10 3Zm0 2a5 5 0 1 0 0 10 5 5 0 0 0 0-10Z"/></svg>
           <label for="q" class="sr-only">Buscar na biblioteca</label>
-          <input id="q" name="q" type="search" autocomplete="off" placeholder="Título, autor, assunto, editora, estante…">
+          <input id="q" name="q" type="search" autocomplete="off" placeholder="Título, autor, assunto ou editora…">
           <button type="button" class="seek-ai" id="ai-toggle" aria-pressed="false" title="Descrever o livro com suas palavras e deixar a IA achar">
             <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 2l1.9 5.6L19.5 9.5l-5.6 1.9L12 17l-1.9-5.6L4.5 9.5l5.6-1.9zM19 14l.9 2.6 2.6.9-2.6.9L19 21l-.9-2.6-2.6-.9 2.6-.9z"/></svg>
             <span>Perguntar à IA</span>
@@ -51,7 +51,7 @@
       <div class="toolbar">
         <div class="chips" role="radiogroup" aria-label="Mostrar">
           <button class="chip is-on" role="radio" aria-checked="true" data-kind="">Todos <span id="n-all"></span></button>
-          <button class="chip" role="radio" aria-checked="false" data-kind="fisico">Na estante <span id="n-fis"></span></button>
+          <button class="chip" role="radio" aria-checked="false" data-kind="fisico">De papel <span id="n-fis"></span></button>
           <button class="chip" role="radio" aria-checked="false" data-kind="digital">Digitais <span id="n-dig"></span></button>
           <button class="chip" role="radio" aria-checked="false" data-kind="fav">Favoritos <span id="n-fav"></span></button>
         </div>
@@ -81,7 +81,7 @@
           <div class="imp-head">
             <svg viewBox="0 0 48 48" width="48" height="48" aria-hidden="true"><rect x="6" y="6" width="36" height="36" rx="6" fill="var(--paper-2)"/><path d="M6 18h36M6 30h36M18 6v36" stroke="var(--ink)" stroke-width="2.5"/></svg>
             <div>
-              <h2>Livros da estante</h2>
+              <h2>Livros de papel</h2>
               <p>Envie a planilha (.xlsx ou .csv) com título, autoria, dados de publicação, descrição física e ISBN. As colunas são reconhecidas pelo nome.</p>
             </div>
           </div>
@@ -193,11 +193,6 @@
           <label class="f"><span>Páginas</span><input name="pages" inputmode="numeric"></label>
           <label class="f"><span>Volume ou tomo</span><input name="volume"></label>
         </div>
-      </fieldset>
-      <fieldset class="only-fisico">
-        <legend>Onde está</legend>
-        <label class="f"><span>Estante, cômodo ou caixa</span><input name="location" placeholder="Estante da sala, prateleira 2" list="locations"></label>
-        <datalist id="locations"></datalist>
       </fieldset>
       <fieldset class="only-digital">
         <legend>Arquivo</legend>

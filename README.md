@@ -1,6 +1,6 @@
 # acheBook
 
-Sua biblioteca, física e digital, num lugar só. O acheBook junta os livros da estante (vindos de uma planilha) e os livros digitais de uma pasta do computador numa busca só, com capas, a prateleira onde cada livro mora e uma busca por IA para quando você não lembra o título.
+Sua biblioteca, física e digital, num lugar só. O acheBook junta os livros de papel (vindos de uma planilha) e os livros digitais de uma pasta do computador numa busca só, com capas. A busca diz na hora se você tem o livro, e a busca por IA ajuda quando você não lembra o título.
 
 Esta primeira versão roda no próprio computador, para uma pessoa (feita para o vovô). Nada sai da máquina, a não ser as consultas de capas pelo ISBN e, se estiver ligada, a pergunta à IA.
 
@@ -14,7 +14,7 @@ Uma janelinha minimizada chamada "acheBook" fica aberta enquanto o programa est�
 
 ## Primeiros passos dentro do app
 
-- **Importar** traz a planilha (`.xlsx` ou `.csv`). As colunas são reconhecidas pelo nome: título e subtítulo (separados por `:`), autoria, dados de publicação (editora, cidade, ano), descrição física (edição, páginas, volume) e ISBN. Colunas de estante e assunto também entram.
+- **Importar** traz a planilha (`.xlsx` ou `.csv`). As colunas são reconhecidas pelo nome: título e subtítulo (separados por `:`), autoria, dados de publicação (editora, cidade, ano), descrição física (edição, páginas, volume) e ISBN. A coluna de assunto também entra.
 - **Importar** também lê a pasta dos livros digitais (PDF, EPUB, MOBI, DOC e outros). Subpastas viram assuntos e o nome do arquivo vira autor e título. Nada é movido nem apagado.
 - As capas chegam sozinhas pelo ISBN; cada PDF ganha a primeira página como capa.
 - **Configurações** liga a busca por IA, completa capas que faltam e exporta tudo para planilha.

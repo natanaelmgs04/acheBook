@@ -22,7 +22,6 @@ export const SYNONYMS = {
   pages: ['paginas', 'numero de paginas', 'qtd paginas', 'quantidade de paginas', 'pags', 'pag', 'pages', 'n de paginas'],
   volume: ['volume', 'tomo', 'vol', 'volume ou tomo', 'volume tomo'],
   isbn: ['isbn', 'isbn 13', 'isbn 10', 'codigo de barras', 'isbn13', 'isbn10', 'ean'],
-  location: ['estante', 'localizacao', 'onde esta', 'prateleira', 'local na estante', 'comodo', 'posicao'],
   subjects: ['assunto', 'assuntos', 'genero', 'categoria', 'tema', 'temas', 'generos', 'categorias'],
   description: ['descricao', 'sinopse', 'resumo'],
   notes: ['observacao', 'observacoes', 'obs', 'notas', 'nota', 'comentarios'],

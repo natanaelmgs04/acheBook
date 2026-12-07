@@ -17,8 +17,8 @@ test('CRUD e busca sem acento e por prefixo', () => {
   assert.equal(lib.list({ q: 'memorias bras' }).total, 1);
   assert.equal(lib.list({ q: 'grac' }).items[0].title, 'Vidas Secas');
   assert.equal(lib.list({ kind: 'digital' }).total, 1);
-  lib.update(a.id, { location: 'Estante 2, prateleira de cima' });
-  assert.equal(lib.list({ q: 'prateleira' }).total, 1);
+  lib.update(a.id, { notes: 'Presente de aniversário da Lúcia' });
+  assert.equal(lib.list({ q: 'aniversario' }).total, 1);
   assert.throws(() => lib.update(a.id, { title: '' }));
   assert.equal(lib.delete(a.id), true);
   assert.equal(lib.list({ q: 'memorias' }).total, 0);
@@ -51,7 +51,7 @@ test('ISBN: hífens, ISBN-10 e inválido', () => {
 
 test('mapeia colunas com nomes variados', () => {
   const m = mapColumns(['Título e subtítulo', 'Autoria', 'Dados de publicação', 'Descrição física', 'ISBN', 'Estante']);
-  assert.deepEqual(Object.values(m), ['title', 'authors', 'pub', 'fisica', 'isbn', 'location']);
+  assert.deepEqual(Object.values(m), ['title', 'authors', 'pub', 'fisica', 'isbn']);
   const m2 = mapColumns(['Ano da edição', 'Edição', 'Nº de páginas', 'Editora', 'Cidade']);
   assert.deepEqual(Object.values(m2), ['year', 'edition', 'pages', 'publisher', 'place']);
 });

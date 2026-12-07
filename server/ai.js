@@ -58,16 +58,16 @@ const SCHEMA = {
 
 const SYSTEM = `Você é o acheBook, o assistente da biblioteca pessoal de uma pessoa idosa.
 Ela descreve um livro como lembra dele: por assunto, por um pedaço do título, pelo autor com o nome errado,
-pela cor da capa, por onde guardou, ou pede sugestões ("algo leve para ler hoje").
+pela cor da capa, ou pede sugestões ("algo leve para ler hoje").
 Escolha no CATÁLOGO abaixo os livros que melhor atendem ao pedido, do mais provável ao menos provável (no máximo 12).
 Use o que você sabe sobre as obras (enredo, época, temas) além dos dados do catálogo.
 Nunca invente livros que não estão no catálogo; use apenas ids que existem.
 Se nada combinar, devolva a lista vazia e explique com gentileza o que a pessoa pode tentar.
-Cada linha do catálogo: id | tipo | título | autores | ano | editora | assuntos | onde está`;
+Cada linha do catálogo: id | tipo | título | autores | ano | editora | assuntos | formato`;
 
 export function catalogText(books) {
   return books
-    .map((b) => [b.id, b.kind === 'digital' ? 'digital' : 'físico', [b.title, b.subtitle].filter(Boolean).join(': '), b.authors || '', b.year || '', b.publisher || '', b.subjects || '', b.kind === 'digital' ? (b.file_type || '') : (b.location || '')].join(' | '))
+    .map((b) => [b.id, b.kind === 'digital' ? 'digital' : 'físico', [b.title, b.subtitle].filter(Boolean).join(': '), b.authors || '', b.year || '', b.publisher || '', b.subjects || '', b.kind === 'digital' ? (b.file_type || '') : 'papel'].join(' | '))
     .join('\n');
 }
 

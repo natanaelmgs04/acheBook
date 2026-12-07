@@ -492,13 +492,13 @@ export function createScenes({ images, covers, timeline }) {
     }
   };
 
-  // 6. Busca comum: digita, filtra, abre a ficha e mostra a prateleira
+  // 6. Busca comum: digita, filtra, abre a ficha e mostra que você tem o livro
   const QUERY = 'graciliano';
   const typeA = T.search + 0.45;
   const typeB = typeA + 0.95;
   const toResult = typeB + 0.35;
   const toBook = at('search', 'mostra') - 0.25;
-  const tPrat = at('search', 'prateleira');
+  const tPrat = at('search', 'tem');
   for (let i = 0; i < QUERY.length; i++) cue('key', mix(typeA, typeB, i / QUERY.length), { gain: 0.3, pitch: 0.9 + hash(i) * 0.3 });
   cue('tick', toBook - 0.1, { gain: 0.35 });
   cue('chime', tPrat, { gain: 0.25, pitch: 1.5 });
@@ -523,7 +523,7 @@ export function createScenes({ images, covers, timeline }) {
       } else {
         ctx.fillStyle = 'rgba(246,241,231,.55)';
         font(ctx, 28 * v.s, 500, 'ui');
-        ctx.fillText('Título, autor, assunto, editora, estante…', fx + 4 * v.s, fy + 31 * v.s);
+        ctx.fillText('Título, autor, assunto ou editora…', fx + 4 * v.s, fy + 31 * v.s);
       }
     }
     const rp = seg(t, toResult, toResult + 0.4);

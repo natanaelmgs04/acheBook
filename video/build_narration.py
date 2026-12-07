@@ -21,7 +21,7 @@ LINES = [
     ('lost', 'lost', 0.7, 'Até o dia em que você precisa de um livro, e ele some.'),
     ('brand', 'brand', 1.0, 'O acheBook junta tudo num lugar só.', 'O átche Búk junta tudo num lugar só.'),
     ('import', 'import', 0.8, 'Traga a planilha e a pasta dos digitais. As capas chegam sozinhas.'),
-    ('search', 'search', 0.9, 'Digite do jeito que lembrar, e ele mostra em que prateleira o livro está.'),
+    ('search', 'search', 0.9, 'Digite do jeito que lembrar, e ele mostra na hora se você tem o livro.'),
     ('ai', 'ai', 0.9, 'Esqueceu o título? Descreva. A inteligência artificial acha para você.'),
     ('open2', 'digital', 0.8, 'E o livro digital abre com um clique.'),
     ('end', 'end', 1.1, 'acheBook. Sua biblioteca inteira, num lugar só.', 'átche Búk. Sua biblioteca inteira, num lugar só.'),

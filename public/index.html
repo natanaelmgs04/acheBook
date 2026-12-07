@@ -3,71 +3,89 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>acheBook · Sua biblioteca, física e digital, num lugar só</title>
-  <meta name="description" content="O acheBook junta os livros da estante e os livros digitais do computador numa busca só. Feito para quem tem muitos livros e pouca paciência para procurar.">
+  <title>acheBook · Sua biblioteca, de papel e digital, numa busca só</title>
+  <meta name="description" content="O acheBook junta os livros de papel e os livros digitais do computador numa busca só, e diz na hora se você tem o livro.">
   <link rel="icon" href="/img/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/css/brand.css">
+  <link rel="stylesheet" href="/vendor/lenis/lenis.css">
   <link rel="stylesheet" href="/css/landing.css">
-  <script>document.documentElement.dataset.theme = localStorage.getItem('achebook-theme') || 'light';</script>
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "/vendor/three/build/three.module.js",
+      "three/addons/": "/vendor/three/examples/jsm/",
+      "gsap": "/vendor/gsap/index.js",
+      "gsap/ScrollTrigger": "/vendor/gsap/ScrollTrigger.js",
+      "lenis": "/vendor/lenis/lenis.mjs"
+    }
+  }
+  </script>
 </head>
-<body>
+<body class="landing">
   <header class="l-top">
     <a class="logo" href="/" aria-label="acheBook"><b>ache</b><i>Book</i></a>
-    <nav aria-label="Página">
-      <a href="#como">Como funciona</a>
-      <a href="#video">Vídeo</a>
-      <a href="#ia">Busca por IA</a>
-    </nav>
-    <a class="btn small" href="/app">Abrir minha biblioteca</a>
+    <a class="l-open" href="/app">Abrir minha biblioteca</a>
   </header>
 
   <main>
-    <section class="hero" aria-labelledby="h-hero">
-      <div class="hero-copy">
-        <h1 id="h-hero">Todo livro que você tem, achado em segundos.</h1>
-        <p>A estante da sala, o armário do escritório e aquela pasta cheia de PDFs viram uma biblioteca só. Você digita do jeito que lembra e o acheBook mostra a capa, diz em que prateleira o livro está ou abre o arquivo na hora.</p>
-        <div class="hero-cta">
-          <a class="btn coral" href="/app">Abrir minha biblioteca</a>
-          <a class="btn ghost" href="#video">Ver em 1 minuto</a>
-        </div>
+    <!-- A história: uma estante de verdade, contada pelo scroll -->
+    <section class="story" id="story" aria-label="Como o acheBook funciona">
+      <div class="stage" aria-hidden="true">
+        <canvas id="stage"></canvas>
+        <div class="vignette"></div>
       </div>
 
-      <figure class="demo" aria-label="Demonstração: a busca acha um livro na estante">
-        <div class="demo-search" aria-hidden="true">
-          <svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M10 3a7 7 0 0 1 5.6 11.2l5.1 5.1-1.4 1.4-5.1-5.1A7 7 0 1 1 10 3Zm0 2a5 5 0 1 0 0 10 5 5 0 0 0 0-10Z"/></svg>
-          <span id="demo-typed"></span><i class="caret"></i>
-        </div>
-        <div class="demo-shelf" id="demo-shelf" aria-hidden="true"></div>
-        <figcaption class="demo-found" id="demo-found" aria-live="polite"></figcaption>
-      </figure>
+      <div class="beat beat-hero" data-beat="0">
+        <h1>Todo livro que você tem, achado em segundos.</h1>
+        <p>Os livros de papel e os arquivos do computador numa busca só. Você digita do jeito que lembra e o acheBook responde se o livro está com você.</p>
+        <a class="l-cta" href="/app">Abrir minha biblioteca</a>
+        <span class="l-scroll">Role para ver</span>
+      </div>
+
+      <div class="beat" data-beat="1">
+        <h2>Os livros de papel chegam pela planilha.</h2>
+        <p>Arraste o arquivo do Excel. Título, autoria, editora, ano e ISBN entram sozinhos, e as capas vêm junto.</p>
+      </div>
+
+      <div class="beat" data-beat="2">
+        <h2>Os digitais chegam pela pasta.</h2>
+        <p>Aponte a pasta dos PDFs e EPUBs. Cada arquivo vira um livro na mesma estante, e abre com um clique.</p>
+      </div>
+
+      <div class="beat beat-search" data-beat="3">
+        <div class="query"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M10 3a7 7 0 0 1 5.6 11.2l5.1 5.1-1.4 1.4-5.1-5.1A7 7 0 1 1 10 3Zm0 2a5 5 0 1 0 0 10 5 5 0 0 0 0-10Z"/></svg><span data-type="graciliano"></span></div>
+        <h2 class="answer yes">Sim, você tem.</h2>
+        <p><b>Vidas Secas</b>, de Graciliano Ramos. Livro de papel.</p>
+      </div>
+
+      <div class="beat beat-search" data-beat="4">
+        <div class="query"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M10 3a7 7 0 0 1 5.6 11.2l5.1 5.1-1.4 1.4-5.1-5.1A7 7 0 1 1 10 3Zm0 2a5 5 0 1 0 0 10 5 5 0 0 0 0-10Z"/></svg><span data-type="ulysses"></span></div>
+        <h2 class="answer no">Esse você ainda não tem.</h2>
+        <p>Antes de comprar de novo, uma busca de dois segundos.</p>
+      </div>
+
+      <div class="beat beat-search" data-beat="5">
+        <div class="query ai"><span class="ai-tag">IA</span><span data-type="o do bruxo do Cosme Velho com o cachorro"></span></div>
+        <h2 class="answer yes">Esqueceu o título? Descreva.</h2>
+        <p>A busca por IA encontrou <b>Quincas Borba</b>, de Machado de Assis, entre os seus livros.</p>
+      </div>
     </section>
 
-    <section class="strip" aria-label="O que o acheBook junta">
-      <p><strong>Livros da estante</strong> vêm da sua planilha, com título, autoria, editora, ano, páginas e ISBN.</p>
-      <p><strong>Livros digitais</strong> vêm da pasta do computador: PDF, EPUB, MOBI, DOC e outros.</p>
-      <p><strong>Capas</strong> chegam sozinhas pelo ISBN, e cada PDF ganha a própria primeira página como capa.</p>
+    <section class="reveal-sec" aria-label="Para quem é">
+      <p class="reveal" id="reveal">Feito para quem tem muitos livros e pouca paciência para procurar. Letra grande, botões grandes, funciona sem internet e o catálogo fica guardado no seu computador.</p>
     </section>
 
-    <section class="how" id="como" aria-labelledby="h-como">
-      <h2 id="h-como">Três passos, uma vez só</h2>
-      <ol class="steps">
-        <li>
-          <h3>Traga a planilha</h3>
-          <p>Arraste o arquivo do Excel. O acheBook reconhece as colunas pelo nome, separa título e subtítulo, entende “Editora, Cidade, Ano” numa coluna só e confere cada ISBN.</p>
-        </li>
-        <li>
-          <h3>Aponte a pasta dos digitais</h3>
-          <p>Escolha a pasta onde ficam os PDFs. Subpastas viram assuntos, o nome do arquivo vira autor e título. Nada é movido nem apagado.</p>
-        </li>
-        <li>
-          <h3>Procure como você lembra</h3>
-          <p>“Graciliano”, “sertão”, “estante da sala”. Os livros aparecem enquanto você digita, sem se importar com acentos.</p>
-        </li>
-      </ol>
+    <section class="screen-sec" aria-labelledby="h-screen">
+      <h2 id="h-screen">Uma tela só, do jeito que dá para ler sem óculos.</h2>
+      <div class="screen-wrap">
+        <figure class="screen" id="screen">
+          <img src="/img/app-shot.png" alt="A biblioteca do acheBook com as capas dos livros, a caixa de busca e os filtros De papel e Digitais." width="1920" height="1080" loading="lazy">
+        </figure>
+      </div>
     </section>
 
-    <section class="video" id="video" aria-labelledby="h-video">
-      <h2 id="h-video">O acheBook em um minuto</h2>
+    <section class="video-sec" id="video" aria-labelledby="h-video">
+      <h2 id="h-video">O acheBook em um minuto.</h2>
       <div class="video-frame">
         <video id="trailer" controls preload="metadata" poster="/video/achebook-poster.jpg" playsinline>
           <source src="/video/achebook-trailer-1080.mp4" type="video/mp4">
@@ -76,46 +94,15 @@
       </div>
     </section>
 
-    <section class="two" aria-labelledby="h-two">
-      <h2 id="h-two" class="sr-only">Físicos e digitais</h2>
-      <article class="where-card paper">
-        <svg viewBox="0 0 64 48" width="88" height="66" aria-hidden="true"><rect x="6" y="6" width="9" height="34" rx="1.5" fill="#FF6B4A"/><rect x="17" y="11" width="9" height="29" rx="1.5" fill="#2EC4A0"/><rect x="28" y="8" width="7" height="32" rx="1.5" fill="#FFC857"/><rect x="38" y="12" width="10" height="28" rx="1.5" transform="rotate(14 43 26)" fill="#1B1F3B"/><rect x="2" y="40" width="60" height="5" fill="#1B1F3B"/></svg>
-        <h3>O livro de papel diz onde mora</h3>
-        <p>Cada livro físico guarda o lugar dele: “Escritório, armário de vidro”. Achou na busca, já sabe aonde ir. Emprestou para alguém? Anote na ficha.</p>
-      </article>
-      <article class="where-card ink">
-        <svg viewBox="0 0 64 48" width="88" height="66" aria-hidden="true"><path d="M14 3h24l12 12v30H14z" fill="#2EC4A0"/><path d="M38 3v12h12" fill="none" stroke="#F6F1E7" stroke-width="2.5"/><path d="M21 24h22M21 30h22M21 36h14" stroke="#1B1F3B" stroke-width="3"/></svg>
-        <h3>O digital abre com um clique</h3>
-        <p>PDFs abrem direto no navegador. EPUB e outros formatos abrem no programa do computador. E se um arquivo sumir da pasta, o acheBook avisa.</p>
-      </article>
-    </section>
-
-    <section class="ai" id="ia" aria-labelledby="h-ia">
-      <div>
-        <h2 id="h-ia">Esqueceu o título? Descreva.</h2>
-        <p>Com a busca por IA (Gemini ou Claude), você escreve do jeito que lembra e ela separa, entre os seus livros, os mais prováveis, cada um com o motivo.</p>
-      </div>
-      <ul class="asks">
-        <li><q>o do bruxo do Cosme Velho com o cachorro</q><span>Quincas Borba, de Machado de Assis</span></li>
-        <li><q>aquele da família fugindo da seca</q><span>Vidas Secas, de Graciliano Ramos</span></li>
-        <li><q>um livro de poesia para ler hoje à noite</q><span>Antologia Poética, de Drummond, no armário de vidro</span></li>
-      </ul>
-    </section>
-
-    <section class="promise" aria-labelledby="h-prom">
-      <h2 id="h-prom">Feito para quem tem muitos livros</h2>
-      <dl>
-        <div><dt>Letra grande, botões grandes</dt><dd>Pensado para ler sem óculos de perto e clicar sem errar.</dd></div>
-        <div><dt>Funciona sem internet</dt><dd>Capas e dados ficam guardados no computador depois da primeira vez.</dd></div>
-        <div><dt>Seus livros ficam com você</dt><dd>O catálogo mora num arquivo no seu computador. Uma cópia em planilha sai com um clique.</dd></div>
-      </dl>
-      <a class="btn coral" href="/app">Abrir minha biblioteca</a>
+    <section class="end" aria-labelledby="h-end">
+      <h2 id="h-end">A sua estante está esperando.</h2>
+      <a class="l-cta" href="/app">Abrir minha biblioteca</a>
     </section>
   </main>
 
   <footer class="l-foot">
     <a class="logo" href="/" aria-label="acheBook"><b>ache</b><i>Book</i></a>
-    <p>Feito com carinho para o vovô e para todo mundo que já procurou um livro que tinha certeza que tinha.</p>
+    <p>feito por Natanael com carinho para meu avô Jessé que é apaixonado por livros e é o melhor avô que eu poderia ter</p>
   </footer>
 
   <script type="module" src="/js/landing.js"></script>
