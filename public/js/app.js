@@ -631,71 +631,60 @@ $('#src-sheet').addEventListener('click', (e) => { if (e.target.closest('[data-a
 $('#src-folder').addEventListener('click', (e) => { if (e.target.closest('[data-add]')) openForm('digital'); if (e.target.closest('[data-pick]')) openPicker('folder'); });
 
 let pickMode = 'sheet';
-let currentFolder = null;
-function openPicker(mode) {
+let picking = false;
+async function chosen(mode, path) {
+  ownChange = Date.now();
+  await loadSources();
+  toast(mode === 'sheet' ? `Pronto. A estante agora segue a planilha ${baseName(path)}.` : `Pronto. A estante agora segue a pasta ${baseName(path)}.`);
+  afterChange();
+  if (mode === 'folder') pdfCovers();
+  watchCovers();
+}
+// Abre a janela normal do Explorador de Arquivos do Windows, que mostra tudo: nuvem, outros discos, rede.
+async function openPicker(mode) {
+  if (picking) return;
+  picking = true;
   pickMode = mode;
+  $('#picker').hidden = true;
+  const wait = $('#pick-wait');
+  wait.hidden = false;
+  wait.textContent = mode === 'sheet'
+    ? 'A janela do Windows abriu. Procure a planilha, clique nela e depois em Usar esta planilha.'
+    : 'A janela do Windows abriu. Entre na pasta dos livros digitais e clique em Usar esta pasta.';
+  try {
+    const r = await send('/api/pick', 'POST', { kind: mode });
+    wait.hidden = true;
+    if (!r.cancelled) await chosen(mode, r.path);
+  } catch (err) {
+    wait.hidden = true;
+    if (/janela do Windows/.test(err.message)) showPathBox(mode);
+    else toast(err.message);
+  } finally { picking = false; }
+}
+// Plano B, se a janela do Windows não abrir: colar o caminho.
+function showPathBox(mode) {
   $('#picker').hidden = false;
   $('#picker-title').textContent = mode === 'sheet' ? 'Onde está a planilha?' : 'Qual é a pasta dos livros digitais?';
-  const cur = mode === 'sheet' ? sources.sheet.path : sources.folder.path;
-  loadFolder(cur ? (mode === 'sheet' ? cur.replace(/[\\/][^\\/]+$/, '') : cur) : null);
-  $('#picker').scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
+  $('#picker-help').textContent = mode === 'sheet'
+    ? 'A janela do Windows não abriu. No Explorador de Arquivos, clique na planilha com o botão direito, escolha Copiar como caminho e cole aqui.'
+    : 'A janela do Windows não abriu. No Explorador de Arquivos, clique na pasta com o botão direito, escolha Copiar como caminho e cole aqui.';
+  $('#picker-err').textContent = '';
+  $('#picker-input').value = (mode === 'sheet' ? sources.sheet.path : sources.folder.path) || '';
+  $('#picker-input').focus();
 }
 $('#picker-close').addEventListener('click', () => { $('#picker').hidden = true; });
-
-async function loadFolder(path) {
-  try {
-    const r = await api(`/api/folders?planilhas=${pickMode === 'sheet' ? 1 : ''}${path ? `&path=${encodeURIComponent(path)}` : ''}`);
-    currentFolder = r.path;
-    $('#picker-path').textContent = r.path || 'Comece por um destes lugares';
-    const folder = '<span class="folder" aria-hidden="true"><span class="back"></span><span class="paper"></span><span class="paper p2"></span><span class="glass"></span></span>';
-    const up = r.parent || r.path ? `<li class="up"><button data-path="${esc(r.parent || '')}">${folder}Voltar</button></li>` : '';
-    const files = (r.sheets || []).map((f) => `<li class="is-file${f.path === sources.sheet.path ? ' is-on' : ''}"><button data-file="${esc(f.path)}" title="${esc(f.path)}"><span class="doc" aria-hidden="true"></span><span class="folder-name">${esc(f.name)}</span></button></li>`).join('');
-    $('#picker-list').innerHTML = up + files + r.dirs.map((d) => {
-      const parts = d.name.split(/[\\/]/).filter(Boolean);
-      const isPath = parts.length > 1;
-      const label = parts.length === 1 && /^[A-Za-z]:$/.test(parts[0]) ? `Disco ${parts[0]}` : parts.pop() || d.name;
-      return `<li><button data-path="${esc(d.path)}" title="${esc(d.path)}">${folder}<span class="folder-name">${esc(label)}</span>${isPath ? `<small class="folder-path">${esc(d.path)}</small>` : ''}</button></li>`;
-    }).join('');
-    $('#picker-count').textContent = pickMode === 'sheet'
-      ? (r.path ? (r.sheets?.length ? 'Clique na planilha dos livros.' : 'Nenhuma planilha nesta pasta. Abra outra pasta.') : 'Abra a pasta onde está a planilha.')
-      : (r.path ? (r.books ? `${r.books} ${r.books === 1 ? 'livro' : 'livros'} nesta pasta, fora as subpastas.` : 'Os livros das subpastas também entram.') : 'Abra a pasta dos livros digitais.');
-    $('#use-folder').hidden = pickMode !== 'folder' || !r.path;
-  } catch (err) { toast(err.message); }
-}
-$('#picker-list').addEventListener('click', async (e) => {
-  const f = e.target.closest('button[data-file]');
-  if (f) {
-    try {
-      $('#picker-count').textContent = 'Lendo a planilha…';
-      await send('/api/sources/sheet', 'POST', { path: f.dataset.file });
-      ownChange = Date.now();
-      $('#picker').hidden = true;
-      await loadSources();
-      toast(`Pronto. A estante agora segue a planilha ${baseName(f.dataset.file)}.`);
-      afterChange();
-      watchCovers();
-    } catch (err) { $('#picker-count').textContent = err.message; }
-    return;
-  }
-  const b = e.target.closest('button[data-path]');
-  if (b) loadFolder(b.dataset.path || null);
-});
-$('#use-folder').addEventListener('click', async () => {
-  const btn = $('#use-folder');
+$('#picker').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const p = $('#picker-input').value.trim().replace(/^"(.*)"$/, '$1');
+  if (!p) return;
+  const btn = $('#picker-use');
   btn.disabled = true;
-  btn.textContent = 'Lendo a pasta…';
   try {
-    await send('/api/sources/folder', 'POST', { path: currentFolder });
-    ownChange = Date.now();
+    await send(pickMode === 'sheet' ? '/api/sources/sheet' : '/api/sources/folder', 'POST', { path: p });
     $('#picker').hidden = true;
-    await loadSources();
-    toast('Pronto. A estante agora segue esta pasta.');
-    afterChange();
-    pdfCovers();
-    watchCovers();
-  } catch (err) { toast(err.message); }
+    await chosen(pickMode, p);
+  } catch (err) { $('#picker-err').textContent = err.message; }
   btn.disabled = false;
-  btn.textContent = 'Usar esta pasta';
 });
 
 // ---------- a estante se atualiza sozinha ----------

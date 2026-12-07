@@ -149,18 +149,19 @@
         </article>
       </div>
 
-      <div class="picker" id="picker" hidden>
+      <p class="pick-wait" id="pick-wait" hidden aria-live="polite"></p>
+      <form class="picker" id="picker" hidden>
         <div class="picker-head">
           <h2 id="picker-title">Onde está a planilha?</h2>
-          <button class="btn ghost small" id="picker-close">Fechar</button>
+          <button type="button" class="btn ghost small" id="picker-close">Fechar</button>
         </div>
-        <div class="picker-path" id="picker-path">Comece por um destes lugares</div>
-        <ul class="picker-list" id="picker-list"></ul>
-        <div class="picker-foot">
-          <span id="picker-count"></span>
-          <button class="btn ink" id="use-folder" hidden>Usar esta pasta</button>
+        <p class="picker-help" id="picker-help">A janela do Windows não abriu. Copie o endereço da planilha no Explorador de Arquivos e cole aqui.</p>
+        <div class="picker-row">
+          <input id="picker-input" type="text" autocomplete="off" spellcheck="false" aria-labelledby="picker-title">
+          <button class="btn ink" id="picker-use">Usar</button>
         </div>
-      </div>
+        <p class="form-error" id="picker-err" role="alert"></p>
+      </form>
       <div class="covers-progress" id="covers-progress" hidden aria-live="polite"></div>
     </section>
 

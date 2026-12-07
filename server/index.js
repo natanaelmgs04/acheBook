@@ -10,6 +10,7 @@ import { openDb, FIELDS } from './db.js';
 import { readSheet, mapColumns, rowsToBooks, saveBooks, SYNONYMS } from './importer.js';
 import { scanFolder } from './scanner.js';
 import { createSources } from './sources.js';
+import { pickNative } from './dialog.js';
 import { createEnricher, enrichBook, lookupIsbn } from './covers.js';
 import { aiAvailable, aiSearch, providerOf, warmUpAI } from './ai.js';
 import { normalizeIsbn } from './isbn.js';
@@ -172,22 +173,6 @@ app.post('/api/import/sheet/commit', wrap((req, res) => {
 }));
 
 // ---------- pasta de digitais ----------
-// Lista subpastas para a pessoa escolher (o navegador não informa caminhos de pastas)
-app.get('/api/folders', wrap(async (req, res) => {
-  let dir = req.query.path ? path.resolve(String(req.query.path)) : null;
-  if (!dir) {
-    const roots = [os.homedir(), path.join(os.homedir(), 'Documents'), path.join(os.homedir(), 'Downloads'), path.join(os.homedir(), 'OneDrive'), path.join(os.homedir(), 'Desktop')];
-    if (process.platform === 'win32') for (const l of 'CDEFGH') if (fs.existsSync(`${l}:\\`)) roots.push(`${l}:\\`);
-    return res.json({ path: null, parent: null, dirs: roots.filter((r) => fs.existsSync(r)).map((r) => ({ name: r, path: r })) });
-  }
-  const entries = await fs.promises.readdir(dir, { withFileTypes: true }).catch(() => { throw new Error('Não consegui abrir essa pasta.'); });
-  const dirs = entries.filter((e) => e.isDirectory() && !e.name.startsWith('.') && !e.name.startsWith('$')).map((e) => ({ name: e.name, path: path.join(dir, e.name) })).sort((a, b) => a.name.localeCompare(b.name, 'pt'));
-  const books = entries.filter((e) => e.isFile() && /\.(pdf|epub|mobi|azw3?|djvu|docx?|odt|rtf|txt|cbz|cbr|fb2)$/i.test(e.name)).length;
-  const parent = path.dirname(dir) === dir ? null : path.dirname(dir);
-  const sheets = req.query.planilhas ? entries.filter((e) => e.isFile() && /\.(xlsx|csv)$/i.test(e.name) && !e.name.startsWith('~$')).map((e) => ({ name: e.name, path: path.join(dir, e.name) })).sort((a, b) => a.name.localeCompare(b.name, 'pt')) : undefined;
-  res.json({ path: dir, parent, dirs, books, sheets });
-}));
-
 app.post('/api/import/folder', wrap(async (req, res) => {
   const dir = String(req.body.path || '').trim();
   if (!dir) throw new Error('Escolha a pasta dos livros digitais.');
@@ -212,6 +197,20 @@ app.get('/api/sources', (req, res) => res.json(sources.info()));
 app.get('/api/version', (req, res) => res.json({ version: sources.version }));
 app.post('/api/sources/sheet', wrap(async (req, res) => { await sources.setSheet(req.body.path); res.json(sources.info()); }));
 app.post('/api/sources/folder', wrap(async (req, res) => { await sources.setFolder(req.body.path); res.json(sources.info()); }));
+// Abre a janela normal do Explorador de Arquivos do Windows (o navegador não revela caminhos)
+app.post('/api/pick', wrap(async (req, res) => {
+  const kind = req.body?.kind === 'folder' ? 'folder' : 'sheet';
+  const info = sources.info();
+  const cur = kind === 'sheet' ? info.sheet.path : info.folder.path;
+  const start = cur ? (kind === 'sheet' ? path.dirname(cur) : cur) : '';
+  const chosen = await pickNative(kind, { start: start && fs.existsSync(start) ? start : '' });
+  if (!chosen) return res.json({ cancelled: true });
+  if (kind === 'sheet') {
+    if (!/.(xlsx|csv)$/i.test(chosen)) throw new Error('Escolha uma planilha do Excel (.xlsx) ou um arquivo .csv.');
+    await sources.setSheet(chosen);
+  } else await sources.setFolder(chosen);
+  res.json({ path: chosen, ...sources.info() });
+}));
 app.post('/api/sources/sync', wrap(async (req, res) => { await sources.syncSheet(); await sources.syncFolder(); res.json(sources.info()); }));
 app.post('/api/sheet/add', wrap(async (req, res) => {
   try {
