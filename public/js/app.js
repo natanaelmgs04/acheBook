@@ -624,8 +624,8 @@ async function loadSources() {
   $('#imp-lead').textContent = none
     ? 'Escolha a planilha dos livros de papel e a pasta dos livros digitais. É só uma vez: depois, o que mudar nelas aparece na estante sozinho.'
     : 'Os livros de papel vêm da sua planilha e os digitais, da sua pasta. O acheBook fica de olho nas duas: o que mudar lá aparece na estante sozinho.';
-  $('[data-pick=sheet]').textContent = sources.sheet.path ? 'Trocar de planilha' : 'Escolher a planilha';
-  $('[data-pick=folder]').textContent = sources.folder.path ? 'Trocar de pasta' : 'Escolher a pasta';
+  $('[data-pick=sheet] .pick-label').textContent = sources.sheet.path ? 'Trocar de planilha' : 'Escolher a planilha';
+  $('[data-pick=folder] .pick-label').textContent = sources.folder.path ? 'Trocar de pasta' : 'Escolher a pasta';
 }
 $('#src-sheet').addEventListener('click', (e) => { if (e.target.closest('[data-add]')) openForm('fisico'); if (e.target.closest('[data-pick]')) openPicker('sheet'); });
 $('#src-folder').addEventListener('click', (e) => { if (e.target.closest('[data-add]')) openForm('digital'); if (e.target.closest('[data-pick]')) openPicker('folder'); });
@@ -646,11 +646,13 @@ async function openPicker(mode) {
   picking = true;
   pickMode = mode;
   $('#picker').hidden = true;
+  const tile = $(`[data-pick=${mode}]`);
+  tile.classList.add('over');
   const wait = $('#pick-wait');
   wait.hidden = false;
   wait.textContent = mode === 'sheet'
-    ? 'A janela do Windows abriu. Procure a planilha, clique nela e depois em Usar esta planilha.'
-    : 'A janela do Windows abriu. Entre na pasta dos livros digitais e clique em Usar esta pasta.';
+    ? 'A janela do Windows está abrindo na frente desta. Procure a planilha, clique nela e depois em Usar esta planilha.'
+    : 'A janela do Windows está abrindo na frente desta. Entre na pasta dos livros digitais e clique em Usar esta pasta.';
   try {
     const r = await send('/api/pick', 'POST', { kind: mode });
     wait.hidden = true;
@@ -659,7 +661,13 @@ async function openPicker(mode) {
     wait.hidden = true;
     if (/janela do Windows/.test(err.message)) showPathBox(mode);
     else toast(err.message);
-  } finally { picking = false; }
+  } finally { picking = false; tile.classList.remove('over'); }
+}
+// O navegador não diz de onde veio um arquivo solto aqui, então soltar também abre a janela do Windows
+for (const tile of document.querySelectorAll('.pick-tile')) {
+  tile.addEventListener('dragover', (e) => { e.preventDefault(); tile.classList.add('over'); });
+  tile.addEventListener('dragleave', () => { if (!picking) tile.classList.remove('over'); });
+  tile.addEventListener('drop', (e) => { e.preventDefault(); openPicker(tile.dataset.pick); });
 }
 // Plano B, se a janela do Windows não abrir: colar o caminho.
 function showPathBox(mode) {

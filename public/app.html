@@ -128,9 +128,15 @@
               <p class="src-status" id="sheet-status">Nenhuma planilha escolhida ainda.</p>
             </div>
           </div>
+          <button type="button" class="drop pick-tile" data-pick="sheet">
+            <svg class="rim" aria-hidden="true"><rect x="1" y="1" rx="10" ry="10"/></svg>
+            <span class="sheet-glyph" aria-hidden="true"><i></i><i></i><i></i></span>
+            <strong class="pick-label">Escolher a planilha</strong>
+            <span>Clique para abrir a janela do Windows e achar a planilha onde ela estiver</span>
+            <small>Excel (.xlsx) ou CSV, no computador, na nuvem, em outro disco ou na rede</small>
+          </button>
           <div class="src-actions">
             <button class="btn ink" data-add="fisico">Adicionar um livro na planilha</button>
-            <button class="btn ghost" data-pick="sheet">Escolher a planilha</button>
           </div>
         </article>
 
@@ -142,9 +148,15 @@
               <p class="src-status" id="folder-status">Nenhuma pasta escolhida ainda.</p>
             </div>
           </div>
+          <button type="button" class="drop pick-tile" data-pick="folder">
+            <svg class="rim" aria-hidden="true"><rect x="1" y="1" rx="10" ry="10"/></svg>
+            <span class="folder" aria-hidden="true"><span class="back"></span><span class="paper"></span><span class="paper p2"></span><span class="glass"></span></span>
+            <strong class="pick-label">Escolher a pasta</strong>
+            <span>Clique para abrir a janela do Windows e entrar na pasta dos livros digitais</span>
+            <small>PDF, EPUB e outros, no computador, na nuvem, em outro disco ou na rede</small>
+          </button>
           <div class="src-actions">
             <button class="btn ink" data-add="digital">Adicionar livro digital na pasta</button>
-            <button class="btn ghost" data-pick="folder">Escolher a pasta</button>
           </div>
         </article>
       </div>

@@ -496,3 +496,17 @@ dialog { color: var(--a-fg); }
 .picker-help { color: var(--a-fg-soft); margin: .6rem 0 1rem; max-width: 60ch; }
 .picker-row { display: flex; gap: .8rem; flex-wrap: wrap; }
 .picker-row input { flex: 1 1 320px; font: inherit; padding: .7rem .9rem; border: 1px solid var(--a-line); border-radius: 6px; background: var(--a-bg, #fff); color: var(--a-fg); }
+
+/* quadros de escolher a planilha e a pasta: abrem a janela do Windows */
+.pick-tile { width: 100%; min-height: 230px; margin: .4rem 0 1.2rem; border: 0; font: inherit; color: var(--a-fg); }
+.pick-tile:focus-visible { outline: 2px solid var(--a-accent); outline-offset: 3px; }
+.pick-tile:focus-visible svg.rim rect { stroke: var(--a-accent); }
+.pick-tile .folder { width: 96px; height: 72px; margin: 4px 0 .9rem; transition: transform .4s var(--ease-out); }
+.pick-tile:hover .folder, .pick-tile.over .folder { transform: translateY(-6px); }
+.pick-tile:hover .glass, .pick-tile.over .glass, .pick-tile:focus-visible .glass { transform: rotateX(-26deg); }
+.pick-tile:hover .paper, .pick-tile.over .paper, .pick-tile:focus-visible .paper { transform: translateY(-10px); }
+.pick-tile:hover .paper.p2, .pick-tile.over .paper.p2, .pick-tile:focus-visible .paper.p2 { transform: translateY(-6px) rotate(4deg); }
+.pick-tile.over .sheet-glyph i:nth-child(1) { transform: rotate(-16deg) translate(-16px, 0); }
+.pick-tile.over .sheet-glyph i:nth-child(2) { transform: rotate(14deg) translate(16px, 0); }
+.pick-tile span:not(.sheet-glyph):not(.folder):not(.folder *) { max-width: 42ch; }
+@media (prefers-reduced-motion: reduce) { .pick-tile .folder, .pick-tile .glass, .pick-tile .paper { transition: none; } }

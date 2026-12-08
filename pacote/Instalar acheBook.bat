@@ -12,7 +12,7 @@ echo.
 echo  Instalando o acheBook em %DESTINO% ...
 
 rem se estiver aberto, desliga antes de copiar
-powershell -NoProfile -Command "Get-Process node -ErrorAction SilentlyContinue | Where-Object { $_.Path -like '*\Programs\acheBook\runtime\node.exe' } | Stop-Process -Force" >nul 2>nul
+powershell -NoProfile -Command "Get-Process node -ErrorAction SilentlyContinue | Where-Object { $_.Path -like '*\acheBook\runtime\node.exe' } | Stop-Process -Force; Get-NetTCPConnection -LocalPort 4321 -State Listen -ErrorAction SilentlyContinue | ForEach-Object { $p = Get-Process -Id $_.OwningProcess -ErrorAction SilentlyContinue; if ($p -and $p.ProcessName -eq 'node') { Stop-Process -Id $p.Id -Force } }; Start-Sleep -Milliseconds 800" >nul 2>nul
 
 robocopy "%~dp0." "%DESTINO%" /E /NFL /NDL /NJH /NJS /NP /XF "Instalar acheBook.bat" "LEIA-ME.txt" >nul
 if errorlevel 8 (

@@ -25,6 +25,8 @@ robocopy (Join-Path $raiz 'node_modules') (Join-Path $pac 'app\node_modules') /E
 # tira o que só serve para programar (tipos, mapas, textos): o zip fica com bem menos arquivos e extrai mais rápido
 Get-ChildItem (Join-Path $pac 'app\node_modules') -Recurse -File -Include *.map, *.ts, *.mts, *.cts, *.md, *.markdown | Remove-Item -Force
 Copy-Item (Join-Path $raiz 'pacote\*') $pac
+# carimbo desta versão: o "Abrir acheBook.vbs" compara com o programa que estiver ligado e troca o antigo
+[IO.File]::WriteAllText((Join-Path $pac 'app\build.txt'), (Get-Date -Format 'yyyyMMddHHmmss'))
 
 # A chave da IA só vai junto com -ComChave. Quem receber o zip recebe a chave: não mande para mais ninguém.
 if ($ComChave) {

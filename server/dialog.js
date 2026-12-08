@@ -43,7 +43,33 @@ public static class AchePick {
   [DllImport("shell32.dll", CharSet = CharSet.Unicode, PreserveSig = false)]
   static extern void SHCreateItemFromParsingName(string path, IntPtr pbc, ref Guid riid, out IShellItem item);
 
+  [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+  [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, IntPtr pid);
+  [DllImport("user32.dll")] static extern bool AttachThreadInput(uint a, uint b, bool attach);
+  [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint flags);
+  [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
+  [DllImport("user32.dll")] static extern bool BringWindowToTop(IntPtr h);
+  [DllImport("user32.dll")] static extern IntPtr SetActiveWindow(IntPtr h);
+
+  [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
+
+  // O Windows não deixa um programa de fundo tomar a frente do navegador. Antes de abrir a janela,
+  // a janelinha dona (invisível) se junta por um instante à fila de teclado de quem está na frente,
+  // vai para a frente e fica por cima de tudo. A janela de escolher nasce dela, já na frente.
+  public static void Frente(IntPtr owner) {
+    IntPtr fg = GetForegroundWindow();
+    uint fgThread = GetWindowThreadProcessId(fg, IntPtr.Zero);
+    uint me = GetCurrentThreadId();
+    bool attached = fgThread != 0 && fgThread != me && AttachThreadInput(me, fgThread, true);
+    SetWindowPos(owner, new IntPtr(-1), 0, 0, 0, 0, 0x0001 | 0x0002);
+    BringWindowToTop(owner);
+    SetForegroundWindow(owner);
+    SetActiveWindow(owner);
+    if (attached) AttachThreadInput(me, fgThread, false);
+  }
+
   public static string Pick(bool folder, string title, string ok, string start, IntPtr owner) {
+    Frente(owner);
     IFileDialog d = (IFileDialog)new FileOpenDialogRCW();
     uint opts; d.GetOptions(out opts);
     // FORCEFILESYSTEM | PATHMUSTEXIST | NOCHANGEDIR, e PICKFOLDERS ou FILEMUSTEXIST
@@ -71,13 +97,16 @@ public static class AchePick {
 
 const SCRIPT = `
 $ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
 Add-Type -TypeDefinition @'
 ${CSHARP}
 '@
 Add-Type -AssemblyName System.Windows.Forms
 $f = New-Object System.Windows.Forms.Form
 $f.ShowInTaskbar = $false; $f.TopMost = $true; $f.FormBorderStyle = 'None'
-$f.StartPosition = 'Manual'; $f.Location = New-Object System.Drawing.Point(-32000, -32000); $f.Size = New-Object System.Drawing.Size(1, 1)
+$a = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
+$f.Opacity = 0; $f.StartPosition = 'Manual'; $f.Size = New-Object System.Drawing.Size(1, 1)
+$f.Location = New-Object System.Drawing.Point([int][Math]::Max($a.Left, $a.Left + ($a.Width - 960) / 2), [int][Math]::Max($a.Top, $a.Top + ($a.Height - 600) / 2))
 $f.Show(); $f.Activate()
 try {
   $p = [AchePick]::Pick($env:ACHE_PICK_KIND -eq 'folder', $env:ACHE_PICK_TITLE, $env:ACHE_PICK_OK, $env:ACHE_PICK_START, $f.Handle)

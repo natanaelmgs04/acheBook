@@ -194,7 +194,8 @@ app.post('/api/import/folder', wrap(async (req, res) => {
 
 // ---------- planilha e pasta vigiadas ----------
 app.get('/api/sources', (req, res) => res.json(sources.info()));
-app.get('/api/version', (req, res) => res.json({ version: sources.version }));
+const BUILD = (() => { try { return fs.readFileSync(path.join(ROOT, 'build.txt'), 'utf8').trim(); } catch { return 'dev'; } })();
+app.get('/api/version', (req, res) => res.json({ version: sources.version, build: BUILD }));
 app.post('/api/sources/sheet', wrap(async (req, res) => { await sources.setSheet(req.body.path); res.json(sources.info()); }));
 app.post('/api/sources/folder', wrap(async (req, res) => { await sources.setFolder(req.body.path); res.json(sources.info()); }));
 // Abre a janela normal do Explorador de Arquivos do Windows (o navegador não revela caminhos)
