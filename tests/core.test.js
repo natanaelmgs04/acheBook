@@ -92,6 +92,24 @@ test('lê xlsx e csv', async () => {
   assert.deepEqual(parseCsv('\uFEFFTítulo;Autor\n"A; B";C\n'), [['Título', 'Autor'], ['A; B', 'C']]);
 });
 
+test('um livro com problema não derruba os outros da pasta', () => {
+  const lib = openDb(':memory:');
+  const r = saveBooks(lib, [
+    { kind: 'digital', title: 'Ortodoxia', authors: 'G. K. Chesterton', file_path: '/l/a.pdf', file_type: 'pdf' },
+    { kind: 'digital', title: '', file_path: '/l/b.pdf', file_type: 'pdf' },
+    { kind: 'digital', title: 'Confissões', file_path: '/l/c.pdf', file_type: 'pdf' },
+  ], { overwrite: true, skipErrors: true });
+  assert.equal(r.created, 2);
+  assert.equal(r.failed.length, 1);
+  assert.equal(r.failed[0].file_path, '/l/b.pdf');
+  assert.match(r.failed[0].error, /título/);
+  assert.equal(lib.stats().digitais, 2);
+  // sem skipErrors continua como antes: nada entra
+  const lib2 = openDb(':memory:');
+  assert.throws(() => saveBooks(lib2, [{ kind: 'digital', title: 'A', file_path: '/x.pdf' }, { kind: 'digital', title: '' }]), /título/);
+  assert.equal(lib2.stats().digitais, 0);
+});
+
 test('lê a pasta de digitais sem alterar nada', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'achebook-'));
   fs.mkdirSync(path.join(dir, 'Romances'));

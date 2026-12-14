@@ -91,3 +91,54 @@ test('pasta é a fonte: copia arquivo com nome legível e tira o que sumiu', asy
     assert.deepEqual(lib.all().map((x) => x.title), ['Dia a Dia com Spurgeon']);
   } finally { src.stop(); }
 });
+
+test('pasta: avisa quando não acha livros e mostra o motivo quando não abre', async (t) => {
+  const { mock } = await import('node:test');
+  const fsp = (await import('node:fs/promises')).default;
+  const dir = tmp();
+  const folder = path.join(dir, 'vazia');
+  fs.mkdirSync(folder);
+  const lib = openDb(':memory:');
+  const src = createSources({ lib, dataDir: dir });
+  t.after(() => { mock.restoreAll(); src.stop(); });
+  await src.setFolder(folder);
+  assert.equal(src.info().folder.error, null);
+  assert.match(src.info().folder.warning, /nenhum arquivo/);
+
+  fs.mkdirSync(path.join(folder, 'A'));
+  fs.writeFileSync(path.join(folder, 'A', 'capa.jpg'), 'x');
+  await src.syncFolder();
+  assert.match(src.info().folder.warning, /Li 2 pastas e não achei arquivos de livro/);
+
+  const orig = fsp.readdir;
+  mock.method(fsp, 'readdir', async (p, o) => {
+    if (path.resolve(p) === path.resolve(folder)) throw Object.assign(new Error('operation not permitted'), { code: 'EPERM' });
+    return orig(p, o);
+  });
+  await src.syncFolder();
+  assert.match(src.info().folder.error, /não deixou o acheBook abrir/);
+});
+
+test('pasta: livros de uma subpasta que não abriu desta vez continuam na estante', async (t) => {
+  const { mock } = await import('node:test');
+  const fsp = (await import('node:fs/promises')).default;
+  const dir = tmp();
+  const folder = path.join(dir, 'LIVROS');
+  fs.mkdirSync(path.join(folder, 'A'), { recursive: true });
+  fs.mkdirSync(path.join(folder, 'B'));
+  fs.writeFileSync(path.join(folder, 'A', 'Agostinho - Confissões.pdf'), '%PDF-1.4');
+  fs.writeFileSync(path.join(folder, 'B', 'John Bunyan - O Peregrino.pdf'), '%PDF-1.4');
+  const lib = openDb(':memory:');
+  const src = createSources({ lib, dataDir: dir });
+  t.after(() => { mock.restoreAll(); src.stop(); });
+  await src.setFolder(folder);
+  assert.equal(lib.stats().digitais, 2);
+  const orig = fsp.readdir;
+  mock.method(fsp, 'readdir', async (p, o) => {
+    if (path.basename(p) === 'A') throw Object.assign(new Error('network name no longer available'), { code: 'EIO' });
+    return orig(p, o);
+  });
+  await src.syncFolder();
+  assert.equal(lib.stats().digitais, 2);
+  assert.match(src.info().folder.warning, /subpasta “A”/);
+});

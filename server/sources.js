@@ -62,12 +62,21 @@ export function createSources({ lib, enricher, dataDir, log = () => {} }) {
     if (running.folder) return running.folder;
     running.folder = (async () => {
       try {
-        const { files } = await scanFolder(dir).catch(() => { throw fail('Não achei a pasta dos livros digitais. Ela foi movida? Escolha de novo em Planilha e pasta.'); });
-        const r = saveBooks(lib, files, { overwrite: true });
+        const { files, skipped, dirs, others } = await scanFolder(dir).catch((e) => {
+          if (e.code === 'ENOENT' || e.code === 'ENOTDIR') throw fail('Não achei a pasta dos livros digitais. Ela foi movida? Escolha de novo em Planilha e pasta.');
+          throw e; // a mensagem já diz o motivo, por exemplo quando o Windows não deixa abrir
+        });
+        const r = saveBooks(lib, files, { overwrite: true, skipErrors: true });
         const keep = new Set(r.ids);
         let removed = 0;
-        for (const { id } of lib.db.prepare("SELECT id FROM books WHERE kind = 'digital'").all()) if (!keep.has(id)) { lib.delete(id); removed++; }
-        status.folder = { at: new Date().toISOString(), count: keep.size, error: null, created: r.created, removed };
+        // Subpasta que não abriu desta vez (rede caiu, NAS dormindo): os livros dela ficam na estante
+        const away = skipped.map((d) => path.resolve(d) + path.sep);
+        for (const { id, file_path } of lib.db.prepare("SELECT id, file_path FROM books WHERE kind = 'digital'").all()) {
+          if (keep.has(id)) continue;
+          if (file_path && away.some((d) => file_path.startsWith(d))) { keep.add(id); continue; }
+          lib.delete(id); removed++;
+        }
+        status.folder = { at: new Date().toISOString(), count: keep.size, error: null, created: r.created, removed, warning: folderWarning({ files, skipped, dirs, others, failed: r.failed }) };
         if (r.created || r.updated || removed) { version++; log(`pasta: ${r.created} novos, ${r.updated} mudados, ${removed} saíram`); }
         enricher?.add(r.ids.filter((id) => { const b = lib.get(id); return b && !b.cover && b.file_type !== 'pdf'; }));
       } catch (e) {
@@ -77,6 +86,29 @@ export function createSources({ lib, enricher, dataDir, log = () => {} }) {
       return status.folder;
     })();
     return running.folder;
+  }
+
+  // Conta o que deu errado na leitura, para a tela não mostrar só "0 livros" sem explicar
+  function folderWarning({ files, skipped, dirs, others, failed = [] }) {
+    const parts = [];
+    if (failed.length) {
+      const first = failed[0].file_path ? path.basename(failed[0].file_path) : failed[0].title;
+      parts.push(failed.length === 1
+        ? `O arquivo “${first}” ficou de fora: ${failed[0].error}`
+        : `${failed.length} arquivos ficaram de fora, como “${first}”: ${failed[0].error}`);
+      log(`pasta: ${failed.length} arquivos com problema: ${failed.slice(0, 5).map((f) => `${f.file_path} (${f.error})`).join('; ')}`);
+    }
+    if (skipped.length) {
+      const first = path.basename(skipped[0]);
+      parts.push(skipped.length === 1
+        ? `Não consegui abrir a subpasta “${first}”.`
+        : `Não consegui abrir ${skipped.length} subpastas, como “${first}”.`);
+    }
+    if (!files.length) {
+      if (dirs <= 1 && !others && !skipped.length) parts.push('Não vi nenhum arquivo nem subpasta dentro dela.');
+      else parts.push(`Li ${dirs} ${dirs === 1 ? 'pasta' : 'pastas'} e não achei arquivos de livro (PDF, EPUB e parecidos).`);
+    }
+    return parts.join(' ') || null;
   }
 
   function schedule(which, ms) {

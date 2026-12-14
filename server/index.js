@@ -177,7 +177,7 @@ app.post('/api/import/folder', wrap(async (req, res) => {
   const dir = String(req.body.path || '').trim();
   if (!dir) throw new Error('Escolha a pasta dos livros digitais.');
   const { files } = await scanFolder(dir);
-  const result = saveBooks(lib, files);
+  const result = saveBooks(lib, files, { skipErrors: true });
   lib.setSetting('digital_folder', path.resolve(dir));
   // Arquivos que sumiram da pasta continuam no catálogo, marcados para a pessoa decidir
   const known = new Set(files.map((f) => f.file_path));
