@@ -16,12 +16,15 @@ test('entra em subpastas que aparecem como atalho, como no NAS', async () => {
   fs.mkdirSync(path.join(real, 'B'));
   fs.writeFileSync(path.join(real, 'A', 'Agostinho - Confissões.pdf'), '%PDF-1.4');
   fs.writeFileSync(path.join(real, 'B', 'John Bunyan - O Peregrino.epub'), 'x');
-  fs.symlinkSync(path.join(real, 'A'), path.join(dir, 'A'), 'dir');
-  fs.symlinkSync(path.join(real, 'B'), path.join(dir, 'B'), 'dir');
-  fs.symlinkSync(path.join(real, 'A', 'Agostinho - Confissões.pdf'), path.join(dir, 'Confissões.pdf'), 'file');
+  // junction: no Windows não precisa de permissão de administrador
+  fs.symlinkSync(path.join(real, 'A'), path.join(dir, 'A'), 'junction');
+  fs.symlinkSync(path.join(real, 'B'), path.join(dir, 'B'), 'junction');
+  let fileLink = true; // atalho de arquivo exige o Modo de Desenvolvedor no Windows; sem ele, testa só as pastas
+  try { fs.symlinkSync(path.join(real, 'A', 'Agostinho - Confissões.pdf'), path.join(dir, 'Confissões.pdf'), 'file'); }
+  catch (e) { if (e.code !== 'EPERM') throw e; fileLink = false; }
 
   const { files } = await scanFolder(dir);
-  assert.equal(files.length, 3);
+  assert.equal(files.length, fileLink ? 3 : 2);
   const pereg = files.find((f) => f.file_type === 'epub');
   assert.equal(pereg.title, 'O Peregrino');
   assert.equal(pereg.subjects, 'B');
@@ -32,7 +35,7 @@ test('não anda em círculo quando um atalho aponta para a própria pasta', asyn
   const dir = tmp();
   fs.mkdirSync(path.join(dir, 'C'));
   fs.writeFileSync(path.join(dir, 'C', 'Chesterton - Ortodoxia.pdf'), '%PDF-1.4');
-  fs.symlinkSync(dir, path.join(dir, 'C', 'de volta'), 'dir');
+  fs.symlinkSync(dir, path.join(dir, 'C', 'de volta'), 'junction');
   const { files } = await scanFolder(dir);
   assert.equal(files.length, 1);
 });

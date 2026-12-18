@@ -1,7 +1,9 @@
 @echo off
 chcp 65001 >nul
 title Instalar o acheBook
-cd /d "%~dp0"
+rem pushd (e não cd) para funcionar também numa pasta de rede, como \\Tnasjesse\...:
+rem o Windows dá uma letra de unidade temporária para a pasta.
+pushd "%~dp0"
 
 rem Copia o acheBook para a pasta de programas do usuário (não precisa de administrador),
 rem cria o atalho na Área de Trabalho e abre a estante. Pode rodar de novo para atualizar:

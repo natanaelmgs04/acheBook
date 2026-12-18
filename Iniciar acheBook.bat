@@ -1,7 +1,13 @@
 @echo off
 chcp 65001 >nul
 title acheBook
-cd /d "%~dp0"
+rem pushd (e não cd) para funcionar também numa pasta de rede, como \\Tnasjesse\...:
+rem o Windows dá uma letra de unidade temporária para a pasta.
+pushd "%~dp0"
+rem Numa pasta de rede, os livros e ajustes ficam neste computador (%APPDATA%\acheBook),
+rem porque o banco de dados não funciona bem gravado na rede.
+set "PASTA=%~dp0"
+if "%PASTA:~0,2%"=="\\" set "ACHEBOOK_DATA=%APPDATA%\acheBook"
 
 rem Abre o acheBook: liga o programa (se ainda não estiver ligado) e abre a biblioteca no navegador.
 
