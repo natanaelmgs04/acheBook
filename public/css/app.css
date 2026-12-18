@@ -14,6 +14,7 @@
   --a-accent: #2A3F9E;
   --a-yes: #1F7A55;
   --a-no: #B5401F;
+  --a-warn: #A8701C;
   --a-dots: rgba(42, 63, 158, .5);
   --a-wash: rgba(110, 120, 165, .2);
   --a-floor: rgba(48, 36, 20, .3);
@@ -34,6 +35,7 @@
   --a-accent: #AFC0FF;
   --a-yes: #49D3A6;
   --a-no: #FF8C70;
+  --a-warn: #F2B65E;
   --a-dots: rgba(175, 192, 255, .32);
   --a-wash: rgba(175, 192, 255, .06);
   --a-floor: rgba(0, 0, 0, .55);
@@ -477,6 +479,8 @@ dialog { color: var(--a-fg); }
 .src-status .live { display: inline-block; width: .5em; height: .5em; border-radius: 50%; margin-right: .45em; background: var(--a-yes); vertical-align: .08em; animation: live 2.4s ease-in-out infinite; }
 .src-status.err { color: var(--a-no); }
 .src-status.err .live { background: var(--a-no); animation: none; }
+.src-status.warn .live { background: var(--a-warn); animation: none; }
+.src-warn { display: block; margin-top: .35rem; color: var(--a-warn); font-size: .9rem; }
 @keyframes live { 50% { opacity: .35; } }
 .src-actions { display: flex; flex-wrap: wrap; gap: .7rem; padding-top: 1.1rem; border-top: 1px solid var(--a-rule); }
 #picker { margin-top: 2.6rem; }

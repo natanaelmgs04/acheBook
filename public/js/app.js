@@ -613,7 +613,8 @@ async function loadSources() {
   const line = (src, noun, empty) => {
     if (!src.path) return { cls: '', html: empty };
     if (src.error) return { cls: 'err', html: `<span class="live"></span>${esc(src.error)}` };
-    return { cls: '', html: `<span class="live"></span><b>${esc(baseName(src.path))}</b><small class="src-path">${esc(src.path)}</small>${src.count} ${src.count === 1 ? noun[0] : noun[1]} na estante${src.at ? `, conferido às ${hhmm(src.at)}` : ''}. Mudou lá, muda aqui.` };
+    const warn = src.warning ? `<small class="src-warn">${esc(src.warning)}</small>` : '';
+    return { cls: src.warning && !src.count ? 'warn' : '', html: `<span class="live"></span><b>${esc(baseName(src.path))}</b><small class="src-path">${esc(src.path)}</small>${src.count} ${src.count === 1 ? noun[0] : noun[1]} na estante${src.at ? `, conferido às ${hhmm(src.at)}` : ''}. Mudou lá, muda aqui.${warn}` };
   };
   const a = line(sources.sheet, ['livro de papel', 'livros de papel'], 'Nenhuma planilha escolhida ainda. Clique em Escolher a planilha.');
   const b = line(sources.folder, ['livro digital', 'livros digitais'], 'Nenhuma pasta escolhida ainda. Clique em Escolher a pasta.');

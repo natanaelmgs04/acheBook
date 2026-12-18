@@ -193,21 +193,34 @@ export function rowsToBooks(headers, rows, mapping = mapColumns(headers)) {
 // Grava os livros. Se já existir o mesmo livro, só preenche o que estava vazio (nunca apaga dados).
 // Com { overwrite: true } (planilha e pasta vigiadas), o que veio da fonte substitui o que está guardado;
 // campos vazios na fonte não apagam o que veio da internet (capa, sinopse).
-export function saveBooks(lib, books, { overwrite = false } = {}) {
+// skipErrors: um livro com problema fica de fora (e vem em "failed") sem desfazer os outros.
+export function saveBooks(lib, books, { overwrite = false, skipErrors = false } = {}) {
   let created = 0, updated = 0, unchanged = 0;
   const ids = [];
+  const failed = [];
   lib.db.exec('BEGIN');
   try {
     for (const b of books) {
-      const dup = lib.findDuplicate(b);
-      if (dup) {
-        const patch = {};
-        for (const [k, v] of Object.entries(b)) if (v !== null && v !== undefined && v !== '' && (overwrite ? String(dup[k] ?? '') !== String(v) : dup[k] === null || dup[k] === '')) patch[k] = v;
-        if (Object.keys(patch).length) { lib.update(dup.id, patch); updated++; } else unchanged++;
-        ids.push(dup.id);
-      } else {
-        ids.push(lib.create(b).id);
-        created++;
+      let dup = null;
+      if (skipErrors) lib.db.exec('SAVEPOINT livro');
+      try {
+        dup = lib.findDuplicate(b);
+        if (dup) {
+          const patch = {};
+          for (const [k, v] of Object.entries(b)) if (v !== null && v !== undefined && v !== '' && (overwrite ? String(dup[k] ?? '') !== String(v) : dup[k] === null || dup[k] === '')) patch[k] = v;
+          if (Object.keys(patch).length) { lib.update(dup.id, patch); updated++; } else unchanged++;
+          ids.push(dup.id);
+        } else {
+          ids.push(lib.create(b).id);
+          created++;
+        }
+        if (skipErrors) lib.db.exec('RELEASE livro');
+      } catch (e) {
+        if (!skipErrors) throw e;
+        lib.db.exec('ROLLBACK TO livro');
+        lib.db.exec('RELEASE livro');
+        if (dup) ids.push(dup.id); // o que já estava na estante continua lá
+        failed.push({ file_path: b.file_path ?? null, title: b.title ?? null, error: e.message });
       }
     }
     lib.db.exec('COMMIT');
@@ -215,5 +228,5 @@ export function saveBooks(lib, books, { overwrite = false } = {}) {
     lib.db.exec('ROLLBACK');
     throw e;
   }
-  return { created, updated, unchanged, ids };
+  return { created, updated, unchanged, ids, failed };
 }
