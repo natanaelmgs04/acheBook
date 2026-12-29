@@ -14,6 +14,7 @@ import { pickNative } from './dialog.js';
 import { createEnricher, enrichBook, lookupIsbn } from './covers.js';
 import { aiAvailable, aiSearch, providerOf, warmUpAI } from './ai.js';
 import { normalizeIsbn } from './isbn.js';
+import { createTablet } from './tablet.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DATA = path.resolve(process.env.ACHEBOOK_DATA || path.join(ROOT, 'data'));
@@ -26,6 +27,7 @@ const enricher = createEnricher(lib, COVERS);
 const sources = createSources({ lib, enricher, dataDir: DATA, log: (m) => console.log(`  ${m}`) });
 const app = express();
 app.disable('x-powered-by');
+const tablet = createTablet({ app, lib, sources, publicDir: path.join(ROOT, 'public'), ai: () => ({ ai: aiAvailable(savedKey()), aiProvider: aiAvailable(savedKey()) ? providerOf(savedKey()) : null }) });
 app.use(express.json({ limit: '2mb' }));
 
 const pending = new Map(); // planilhas enviadas aguardando confirmação
@@ -222,11 +224,30 @@ app.post('/api/sheet/add', wrap(async (req, res) => {
     throw e;
   }
 }));
+// Corrigir e excluir mexem na fonte: a linha da planilha ou o arquivo da pasta
+app.put('/api/books/:id/fonte', wrap(async (req, res) => res.json({ book: await sources.editBook(req.params.id, req.body || {}) })));
+app.delete('/api/books/:id/fonte', wrap(async (req, res) => {
+  try {
+    const r = await sources.removeBook(req.params.id, { force: req.query.todas === '1' });
+    fs.rm(path.join(COVERS, `${+req.params.id}.jpg`), { force: true }, () => {});
+    res.json({ ok: true, rows: r.rows });
+  } catch (e) {
+    if (e.rows) return res.status(409).json({ error: e.message, rows: e.rows });
+    throw e;
+  }
+}));
 app.post('/api/folder/add', express.raw({ type: () => true, limit: '600mb' }), wrap(async (req, res) => {
   const h = (k) => decodeURIComponent(req.get(k) || '');
   const book = await sources.addToFolder(req.body, { filename: h('x-filename'), title: h('x-title'), authors: h('x-authors'), year: h('x-year'), subfolder: h('x-subfolder') });
   res.json({ book });
 }));
+
+// ---------- tablet: ligar, código e aparelhos (só neste computador; o tablet entra por outra porta) ----------
+const sameSite = (req) => { const o = req.get('origin'); if (o && new URL(o).host !== req.get('host')) throw Object.assign(new Error('Pedido recusado.'), { status: 403 }); };
+app.get('/api/tablet', (req, res) => res.json(tablet.info()));
+app.post('/api/tablet/codigo', wrap(async (req, res) => { sameSite(req); await tablet.start(); tablet.newCode(); res.json(tablet.info()); }));
+app.delete('/api/tablet/aparelhos/:id', wrap((req, res) => { sameSite(req); tablet.forget(req.params.id); res.json(tablet.info()); }));
+app.post('/api/tablet/desligar', wrap(async (req, res) => { sameSite(req); await tablet.turnOff(); res.json(tablet.info()); }));
 
 app.get('/api/enrich/status', (req, res) => res.json(enricher.state));
 app.post('/api/enrich/all', (req, res) => {
@@ -271,10 +292,11 @@ app.use('/api', (req, res) => res.status(404).json({ error: 'Rota não encontrad
 export function start(port = PORT) {
   warmUpAI(savedKey()).catch(() => {});
   sources.start().catch((e) => console.error(e));
+  if (tablet.wanted()) tablet.start().catch((e) => console.error(`  tablet: ${e.message}`));
   return app.listen(port, '127.0.0.1', () => {
     console.log(`\n  acheBook aberto em http://localhost:${port}\n  (feche esta janela para desligar)\n`);
   });
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) start();
-export { app, lib, sources };
+export { app, lib, sources, tablet };

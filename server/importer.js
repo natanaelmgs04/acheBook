@@ -65,10 +65,10 @@ function cellText(v) {
   return String(v);
 }
 
-export function parseCsv(text) {
+export function parseCsv(text, sep = null) {
   text = text.replace(/^﻿/, '');
   const firstLine = text.split(/\r?\n/, 1)[0];
-  const delim = [';', '\t', ','].sort((a, b) => firstLine.split(b).length - firstLine.split(a).length)[0];
+  const delim = sep || [';', '\t', ','].sort((a, b) => firstLine.split(b).length - firstLine.split(a).length)[0];
   const rows = [];
   let row = [], cur = '', q = false;
   for (let i = 0; i < text.length; i++) {

@@ -4,6 +4,9 @@
 import { DatabaseSync } from 'node:sqlite';
 import fs from 'node:fs';
 import path from 'node:path';
+import { SEARCH_FIELDS, isExact, plain, searchWords } from '../public/js/search.js';
+
+export { SEARCH_FIELDS, isExact, plain };
 
 export const FIELDS = [
   'kind', 'title', 'subtitle', 'authors', 'contributors', 'publisher', 'place', 'year',
@@ -69,55 +72,9 @@ function clean(input) {
   return out;
 }
 
-const STOP = new Set(['o', 'a', 'os', 'as', 'um', 'uma', 'de', 'do', 'da', 'dos', 'das', 'e', 'em', 'no', 'na']);
-
 // Transforma o que a pessoa digitou numa consulta FTS5 segura: cada palavra vira prefixo.
 export function toFtsQuery(q) {
-  const words = String(q || '')
-    .normalize('NFKC')
-    .split(/[^\p{L}\p{N}]+/u)
-    .filter((w) => w.length > 0)
-    .slice(0, 12);
-  // "o peregrino" acha também "Peregrino Russo": artigos e preposições soltos não precisam bater
-  const strong = words.filter((w) => !STOP.has(w.toLowerCase()));
-  if (strong.length) words.splice(0, words.length, ...strong);
-  return words.map((w) => `"${stem(w.replace(/"/g, ''))}"*`).join(' ');
-}
-
-// Singular e plural em -ão/-ões/-ães/-ãos viram o mesmo prefixo: "sertão" acha "Os Sertões".
-function stem(w) {
-  const m = w.match(/^(.{3,})(ão|ões|ães|ãos|ao|oes|aes|aos)$/iu);
-  return m ? m[1] : w;
-}
-
-// Busca por campo: cada campo procura nas colunas que fazem sentido para ele.
-export const SEARCH_FIELDS = {
-  titulo: ['title', 'subtitle'],
-  autor: ['authors', 'contributors'],
-  assunto: ['subjects', 'description'],
-  editora: ['publisher', 'place'],
-  isbn: ['isbn'],
-};
-
-// Para comparar "é exatamente esse?": sem acento, sem pontuação, minúsculo.
-export function plain(s) {
-  return String(s || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
-}
-
-// Diz se o livro é exatamente o que a pessoa procurou. Só título e ISBN apontam um livro;
-// autor, assunto e editora são buscas que juntam vários livros e nunca são "exatas".
-export function isExact(book, field, q) {
-  const want = plain(q);
-  if (!want) return false;
-  if (field === 'isbn') {
-    const d = String(q).replace(/\D/g, '');
-    return d.length >= 10 && String(book.isbn || '').replace(/\D/g, '') === d;
-  }
-  if (field === 'titulo' || field === '') {
-    const t = plain(book.title);
-    return t === want || plain(`${book.title} ${book.subtitle || ''}`) === want || t === want.replace(/^(o|a|os|as) /, '') || want === t.replace(/^(o|a|os|as) /, '');
-  }
-  return false;
+  return searchWords(q).map((w) => `"${w.replace(/"/g, '')}"*`).join(' ');
 }
 
 const SORTS = {

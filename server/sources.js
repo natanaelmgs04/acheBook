@@ -4,12 +4,25 @@ import fs from 'node:fs';
 import path from 'node:path';
 import ExcelJS from 'exceljs';
 import { readSheet, rowsToBooks, saveBooks, mapColumns, parseCsv } from './importer.js';
-import { scanFolder, BOOK_EXT } from './scanner.js';
+import { scanFolder, parseFileName, BOOK_EXT } from './scanner.js';
 import { normalizeIsbn } from './isbn.js';
 
 const SHEET_EXT = /\.(xlsx|csv|tsv|txt)$/i;
 const busyMsg = 'A planilha está aberta no Excel. Feche a planilha e tente de novo.';
 const fail = (msg, status = 400) => Object.assign(new Error(msg), { status });
+
+// Separa um CSV em registros sem mudar o texto de nenhum (uma célula entre aspas pode ter quebra de linha).
+export function csvRecords(raw) {
+  const out = [];
+  let start = 0;
+  let q = false;
+  for (let i = 0; i < raw.length; i++) {
+    if (raw[i] === '"') q = !q;
+    else if (!q && raw[i] === '\n') { out.push(raw.slice(start, raw[i - 1] === '\r' ? i - 1 : i)); start = i + 1; }
+  }
+  out.push(raw.slice(start));
+  return out;
+}
 
 export function createSources({ lib, enricher, dataDir, log = () => {} }) {
   const status = { sheet: { at: null, count: 0, error: null }, folder: { at: null, count: 0, error: null } };
@@ -297,6 +310,222 @@ export function createSources({ lib, enricher, dataDir, log = () => {} }) {
     return saved;
   }
 
+  // ---------- corrigir e excluir, sempre na fonte ----------
+  const EDITABLE = ['title', 'subtitle', 'authors', 'contributors', 'publisher', 'place', 'year', 'edition', 'pages', 'volume', 'isbn', 'subjects', 'notes'];
+  // Colunas combinadas da planilha: mexer em um campo refaz a célula inteira
+  const PARTS = { title: ['title', 'subtitle'], authors: ['authors', 'contributors'], pub: ['publisher', 'place', 'year'], fisica: ['edition', 'pages', 'volume'] };
+  const same = (a, b) => String(a ?? '').trim().toLowerCase() === String(b ?? '').trim().toLowerCase();
+
+  function fisicoOf(id) {
+    const b = lib.get(+id);
+    if (!b) throw fail('Livro não encontrado.', 404);
+    return b;
+  }
+
+  // Quais linhas da planilha são este livro (um exemplar repetido tem mais de uma linha)
+  function rowsOf(book, headers, rows) {
+    const parsed = rows.map((r) => rowsToBooks(headers, [r]).books[0] || null);
+    const pick = (fn) => parsed.map((b, i) => (b && fn(b) ? i : -1)).filter((i) => i >= 0);
+    let hit = pick((b) => (b.isbn && book.isbn && b.isbn === book.isbn) || (same(b.title, book.title) && same(b.authors, book.authors)));
+    // autor que veio da internet e não está na planilha
+    if (!hit.length) hit = pick((b) => same(b.title, book.title) && !b.authors);
+    if (!hit.length) throw fail('Não achei este livro na planilha. Ela pode ter mudado agora há pouco: espere a estante atualizar e tente de novo.', 409);
+    return hit.map((i) => ({ i, book: parsed[i] }));
+  }
+
+  // O que muda nas células de uma linha: { coluna: valor } e as colunas novas
+  function patchFor(rowBook, changes, headers) {
+    const mapping = mapColumns(headers);
+    const merged = { ...rowBook, ...changes };
+    const { out } = cellsFor(merged, headers);
+    const { extra } = cellsFor(changes, headers);
+    const cells = {};
+    const fields = Object.keys(changes);
+    for (const [ci, f] of Object.entries(mapping)) if ((PARTS[f] || [f]).some((x) => fields.includes(x))) cells[ci] = out[ci] ?? '';
+    return { cells, extra };
+  }
+
+  async function saveSheet(write) {
+    try { await write(); } catch (e) { throw fail(e.code === 'EBUSY' || e.code === 'EPERM' ? busyMsg : `Não consegui gravar na planilha: ${e.message}`, 423); }
+  }
+
+  // Muda (changes) ou tira (changes = null) as linhas do livro. Devolve quantas linhas eram dele.
+  async function rewriteRows(book, changes, { force = false } = {}) {
+    const file = sheetPath();
+    if (!file) throw fail('Primeiro escolha a planilha dos livros em Planilha e pasta.', 409);
+    const many = (n) => { if (!changes && n > 1 && !force) throw Object.assign(fail(`Este livro tem ${n} linhas na planilha.`, 409), { rows: n }); };
+
+    if (/\.xlsx$/i.test(file)) {
+      const wb = new ExcelJS.Workbook();
+      await wb.xlsx.readFile(file).catch((e) => { throw fail(e.code === 'EBUSY' || e.code === 'EPERM' ? busyMsg : `Não consegui ler a planilha: ${e.message}`, 423); });
+      const ws = wb.worksheets.find((x) => x.actualRowCount > 1) || wb.worksheets[0];
+      let head = null;
+      const data = [];
+      let formulas = false;
+      ws.eachRow({ includeEmpty: false }, (row, n) => {
+        const vals = [];
+        for (let c = 1; c <= ws.columnCount; c++) { const cell = row.getCell(c); if (cell.formula) formulas = true; vals.push(String(cell.text ?? '').trim()); }
+        if (!head && Object.keys(mapColumns(vals)).length >= 2) head = { n, vals };
+        else if (head && vals.some(Boolean)) data.push({ n, vals });
+      });
+      if (!head) throw fail('Não achei a linha com os nomes das colunas na planilha.');
+      const hits = rowsOf(book, head.vals, data.map((d) => d.vals));
+      many(hits.length);
+      backup(file);
+      if (changes) {
+        let cols = head.vals.length;
+        while (cols > 0 && !head.vals[cols - 1]) cols--;
+        hits.forEach(({ i, book: rowBook }) => {
+          const { cells, extra } = patchFor(rowBook, changes, head.vals);
+          const row = ws.getRow(data[i].n);
+          for (const [ci, v] of Object.entries(cells)) row.getCell(+ci + 1).value = v === '' ? null : v;
+          extra.forEach(([label, v], k) => {
+            const h = ws.getRow(head.n).getCell(cols + 1 + k);
+            h.value = label;
+            h.style = { ...ws.getRow(head.n).getCell(1).style };
+            row.getCell(cols + 1 + k).value = v;
+          });
+        });
+      } else {
+        // Com fórmulas, células unidas ou tabela do Excel, subir as linhas bagunçaria a planilha: só esvazia a linha
+        const fragile = formulas || ws.hasMerges || Object.keys(ws.tables || {}).length > 0;
+        for (const { i } of [...hits].reverse()) {
+          const n = data[i].n;
+          if (fragile || n >= ws.rowCount) { const row = ws.getRow(n); for (let c = 1; c <= ws.columnCount; c++) row.getCell(c).value = null; } else ws.spliceRows(n, 1);
+        }
+      }
+      await saveSheet(() => wb.xlsx.writeFile(file));
+      return hits.length;
+    }
+
+    const raw = await fs.promises.readFile(file, 'utf8');
+    const nl = /\r\n/.test(raw) ? '\r\n' : '\n';
+    const first = raw.replace(/^﻿/, '').split(/\r?\n/).find((l) => l.trim()) || '';
+    const delim = [';', '\t', ','].sort((a, b) => first.split(b).length - first.split(a).length)[0];
+    const q = (v) => { const x = String(v ?? ''); return x.includes(delim) || /["\r\n]/.test(x) ? `"${x.replace(/"/g, '""')}"` : x; };
+    const records = csvRecords(raw).map((text) => ({ text, cells: text.replace(/^﻿/, '').trim() ? parseCsv(`${text.replace(/^﻿/, '')}`, delim)[0] || [] : [] }));
+    const hi = records.findIndex((r) => Object.keys(mapColumns(r.cells)).length >= 2);
+    if (hi < 0) throw fail('Não achei a linha com os nomes das colunas na planilha.');
+    const headers = records[hi].cells;
+    const data = records.slice(hi + 1).filter((r) => r.cells.some((c) => c.trim()));
+    const hits = rowsOf(book, headers, data.map((r) => r.cells));
+    many(hits.length);
+    backup(file);
+    const extraLabels = [];
+    for (const { i, book: rowBook } of hits) {
+      const rec = data[i];
+      if (!changes) { rec.gone = true; continue; }
+      const { cells, extra } = patchFor(rowBook, changes, headers);
+      const vals = headers.map((_, c) => rec.cells[c] ?? '');
+      for (const [ci, v] of Object.entries(cells)) vals[ci] = v;
+      extra.forEach(([label, v], k) => { extraLabels[k] = label; vals[headers.length + k] = v; });
+      rec.text = vals.map(q).join(delim);
+    }
+    if (extraLabels.length) records[hi].text = [records[hi].text, ...extraLabels.map(q)].join(delim);
+    const body = records.filter((r) => !r.gone).map((r) => r.text).join(nl);
+    await saveSheet(() => fs.promises.writeFile(file, body, 'utf8'));
+    return hits.length;
+  }
+
+  const cleanName = (s) => String(s || '').replace(/[<>:"/\\|?*\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120);
+  const fileError = (e) => fail(['EBUSY', 'EPERM', 'EACCES'].includes(e.code) ? 'O arquivo está aberto em outro programa ou a pasta não deixa mudar. Feche o livro e tente de novo.' : e.code === 'ENOENT' ? 'O arquivo não está mais nesse lugar.' : `Não consegui mexer no arquivo: ${e.message}`, 423);
+
+  function insideFolder(book) {
+    const root = folderPath();
+    if (!root || !book.file_path) throw fail('Este livro não está na pasta dos livros digitais.', 409);
+    const rel = path.relative(path.resolve(root), path.resolve(book.file_path));
+    if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) throw fail('Este livro não está na pasta dos livros digitais.', 409);
+    return { root, rel };
+  }
+
+  async function renameFile(book, { title, authors, year, subfolder }) {
+    const { root, rel } = insideFolder(book);
+    const t = cleanName(title);
+    const a = cleanName(authors);
+    const y = String(year || '').trim();
+    if (!t) throw fail('Escreva pelo menos o título do livro.');
+    if (y && !/^(1[4-9]\d\d|20\d\d)$/.test(y)) throw fail('Escreva o ano com quatro números, como 1998, ou deixe em branco.');
+    const ext = path.extname(book.file_path);
+    const base = `${a ? `${a} - ` : ''}${t}${y ? ` (${y})` : ''}`;
+    // O título e o autor saem do nome do arquivo: confere se ele vai ser lido de volta do mesmo jeito
+    const back = parseFileName(`${base}${ext}`);
+    if (back.title !== t || (back.authors || '') !== a) throw fail(a ? 'Esse autor é comprido demais para o nome do arquivo. Deixe só o autor principal.' : 'Preencha o autor, ou tire o traço e os parênteses do título.');
+    let dir = path.dirname(book.file_path);
+    const now = rel.includes(path.sep) ? rel.split(path.sep)[0] : '';
+    if (subfolder !== undefined && subfolder !== now) {
+      if (subfolder && !subfolders().includes(subfolder)) throw fail('Essa subpasta não existe mais. Escolha outra.');
+      dir = path.join(root, subfolder);
+    }
+    let full = path.join(dir, `${base}${ext}`);
+    if (path.resolve(full).toLowerCase() !== path.resolve(book.file_path).toLowerCase()) for (let i = 2; fs.existsSync(full); i++) full = path.join(dir, `${base} (${i})${ext}`);
+    if (full !== book.file_path) await fs.promises.rename(book.file_path, full).catch((e) => { throw fileError(e); });
+    // guarda o mesmo cadastro (capa, favorito, página da leitura) com o endereço novo
+    lib.update(book.id, { file_path: path.resolve(full), title: t, authors: a || null, year: y || null });
+  }
+
+  async function editBook(id, input) {
+    const book = fisicoOf(id);
+    if (book.kind === 'digital') {
+      await running.folder;
+      await renameFile(book, input);
+      await syncFolder();
+      return lib.get(book.id);
+    }
+    const changes = {};
+    for (const k of EDITABLE) {
+      if (!(k in input)) continue;
+      const v = String(input[k] ?? '').trim();
+      if (v !== String(book[k] ?? '')) changes[k] = v;
+    }
+    if ('title' in changes && !changes.title) throw fail('Escreva pelo menos o título do livro.');
+    if (changes.isbn) {
+      const n = normalizeIsbn(changes.isbn);
+      if (!n) throw fail('Esse ISBN não parece válido. Confira os números ou deixe em branco.');
+      if (n === book.isbn) delete changes.isbn; else changes.isbn = n;
+    }
+    if (!Object.keys(changes).length) return book;
+    const other = lib.findDuplicate({ kind: 'fisico', title: changes.title ?? book.title, authors: changes.authors ?? book.authors, isbn: changes.isbn || undefined });
+    if (other && other.id !== book.id) throw fail(`Você já tem “${other.title}” na planilha.`, 409);
+    await running.sheet;
+    await rewriteRows(book, changes);
+    lib.update(book.id, changes); // o mesmo cadastro continua, com capa e favorito
+    await syncSheet();
+    return lib.get(book.id);
+  }
+
+  async function removeBook(id, opts) {
+    const book = fisicoOf(id);
+    if (book.kind === 'digital') {
+      insideFolder(book);
+      // Não apaga de vez: o arquivo vai para "livros-excluidos", na pasta de dados deste computador
+      const bin = path.join(dataDir, 'livros-excluidos');
+      fs.mkdirSync(bin, { recursive: true });
+      const stamp = new Date().toISOString().replace(/[:T]/g, '-').slice(0, 19);
+      const dest = path.join(bin, `${stamp} ${path.basename(book.file_path)}`);
+      await fs.promises.rename(book.file_path, dest).catch(async (e) => {
+        if (e.code !== 'EXDEV') throw fileError(e);
+        // a pasta fica em outro disco ou no NAS: copia, confere o tamanho e só então tira de lá
+        try {
+          await fs.promises.copyFile(book.file_path, dest, fs.constants.COPYFILE_EXCL);
+          const [a, b] = await Promise.all([fs.promises.stat(book.file_path), fs.promises.stat(dest)]);
+          if (a.size !== b.size) throw new Error('a cópia ficou incompleta');
+          await fs.promises.unlink(book.file_path);
+        } catch (err) { throw fileError(err); }
+      });
+      await running.folder;
+      await syncFolder();
+      if (lib.get(book.id)) lib.delete(book.id);
+      return { rows: 0, kept: dest };
+    }
+    await running.sheet;
+    const rows = await rewriteRows(book, null, opts);
+    // a última linha da planilha também pode sair (a leitura normal desconfia de planilha vazia)
+    lib.delete(book.id);
+    version++;
+    await syncSheet();
+    return { rows };
+  }
+
   // ---------- copiar para a pasta ----------
   function subfolders() {
     const dir = folderPath();
@@ -341,6 +570,6 @@ export function createSources({ lib, enricher, dataDir, log = () => {} }) {
 
   function stop() { clearInterval(tick); clearInterval(slow); for (const w of Object.values(watchers)) w?.close(); for (const t of Object.values(timers)) clearTimeout(t); }
 
-  return { start, stop, syncSheet, syncFolder, setSheet, setFolder, addToSheet, addToFolder, info, get version() { return version; } };
+  return { start, stop, syncSheet, syncFolder, setSheet, setFolder, addToSheet, addToFolder, editBook, removeBook, info, get version() { return version; } };
 }
 
