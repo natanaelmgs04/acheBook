@@ -3,13 +3,15 @@ const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 import { createArc } from './shelf-arc.js';
+import { net, tablet } from './net.js';
+const reader = tablet ? await import('./reader.js') : null;
 
 const PAGE = 400;
 
 async function api(path, opts = {}) {
-  const r = await fetch(path, { ...opts, headers: { ...(opts.body && !(opts.body instanceof Blob) && typeof opts.body === 'string' ? { 'Content-Type': 'application/json' } : {}), ...opts.headers } });
+  const r = await net(path, { ...opts, headers: { ...(opts.body && !(opts.body instanceof Blob) && typeof opts.body === 'string' ? { 'Content-Type': 'application/json' } : {}), ...opts.headers } });
   const data = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(data.error || 'Algo deu errado. Tente de novo.');
+  if (!r.ok) throw Object.assign(new Error(data.error || 'Algo deu errado. Tente de novo.'), data);
   return data;
 }
 const send = (path, method, body) => api(path, { method, body: JSON.stringify(body) });
@@ -18,9 +20,12 @@ let toastTimer;
 function toast(msg) {
   const t = $('#toast');
   t.textContent = msg;
+  // como popover, o aviso fica por cima da ficha aberta (reabrir o põe na frente de novo)
+  if (t.matches(':popover-open')) t.hidePopover();
+  t.showPopover();
   t.classList.add('show');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => t.classList.remove('show'), 3200);
+  toastTimer = setTimeout(() => { t.classList.remove('show'); setTimeout(() => { if (!t.classList.contains('show') && t.matches(':popover-open')) t.hidePopover(); }, 400); }, 3200);
 }
 
 // ---------- capas ----------
@@ -32,7 +37,8 @@ const CLOTHS = [
 ];
 function hash(s) { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; }
 function coverHTML(b) {
-  if (b.cover) return `<div class="art"><img src="${esc(b.cover)}" alt="" loading="lazy" decoding="async"></div>`;
+  const src = tablet && b.cover ? tablet.coverNow(b.cover) : b.cover;
+  if (b.cover) return `<div class="art"><img ${src ? `src="${esc(src)}"` : `data-cover="${esc(b.cover)}"`} alt="" loading="lazy" decoding="async"></div>`;
   const [cloth, letter, gold] = CLOTHS[hash(b.title + (b.authors || '')) % CLOTHS.length];
   const author = (b.authors || '').split(';')[0].trim();
   return `<div class="art"><div class="gen-cover" style="--cloth:${cloth};--letter:${letter};--gold:${gold}">${author ? `<span class="a">${esc(author)}</span>` : ''}<span class="orn"></span><span class="t">${esc(b.title)}</span><span class="orn"></span></div></div>`;
@@ -66,11 +72,13 @@ async function stats() {
   $('#n-fis').textContent = s.fisicos;
   $('#n-dig').textContent = s.digitais;
   $('#n-fav').textContent = s.favoritos;
+  if (tablet) $('#n-tab').textContent = s.tablet;
   return s;
 }
 
 function marks(b) {
-  const tag = b.status === 'sumiu' ? '<span class="tag gone">sumiu da pasta</span>' : b.kind === 'digital' ? `<span class="tag">${esc((b.file_type || 'digital').toUpperCase())}</span>` : '';
+  const here = tablet?.isHere(b.id) ? ', no tablet' : '';
+  const tag = b.status === 'sumiu' ? '<span class="tag gone">sumiu da pasta</span>' : b.kind === 'digital' ? `<span class="tag">${esc((b.file_type || 'digital').toUpperCase())}${here}</span>` : '';
   const mark = b.motivo || state.exact.includes(b.id) ? '<span class="ribbon" aria-hidden="true"></span>' : '';
   return `${mark}${b.favorite ? '<span class="fav-dot" aria-hidden="true">★</span>' : ''}${tag}`;
 }
@@ -113,7 +121,8 @@ function sampleTone(b) {
       if (i >= 0) arc.refresh(i);
     } catch { /* capa de outro site sem permissão: fica o tecido */ }
   };
-  img.src = b.cover;
+  if (tablet) tablet.coverUrl(b.cover).then((u) => { img.src = u; }, () => coverTone.delete(b.id));
+  else img.src = b.cover;
 }
 
 // ---------- a estante curva ----------
@@ -397,17 +406,18 @@ async function openBook(id, fromEl = null) {
         ${b.description ? line(`<p class="synopsis">${esc(b.description)}</p>`) : ''}
         ${b.notes ? line(`<p class="notes">${esc(b.notes)}</p>`) : ''}
         ${line(`<div class="detail-actions">
-          ${canOpen ? (browserOk ? `<a class="btn ink" href="/api/books/${b.id}/file" target="_blank" rel="noopener">Abrir o livro</a>` : `<button class="btn ink" data-act="open">Abrir o livro</button>`) : ''}
-          ${canOpen ? '<button class="btn ghost" data-act="reveal">Mostrar na pasta</button>' : ''}
+          ${tablet ? tabletActions(b, canOpen) : canOpen ? (browserOk ? `<a class="btn ink" href="/api/books/${b.id}/file" target="_blank" rel="noopener">Abrir o livro</a>` : `<button class="btn ink" data-act="open">Abrir o livro</button>`) : ''}
+          ${canOpen && !tablet ? '<button class="btn ghost" data-act="reveal">Mostrar na pasta</button>' : ''}
           <button class="btn ghost" data-act="fav" aria-pressed="${Boolean(b.favorite)}">${b.favorite ? '★ Favorito' : '☆ Favoritar'}</button>
           <button class="btn ghost" data-act="enrich">Completar pela internet</button>
+          ${b.kind === 'fisico' || canOpen ? '<button class="btn ghost" data-act="edit">Corrigir</button><button class="btn danger" data-act="remove">Excluir</button>' : ''}
         </div>`)}
-        ${line(`<p class="sheet-note">${b.kind === 'digital' ? 'Este livro está na sua pasta. Para mudar o nome ou tirar o livro, mude o arquivo na pasta.' : 'Este livro está na sua planilha. Para corrigir algo ou tirar o livro, mude a linha na planilha.'}</p>`)}
+        ${line(`<p class="sheet-note">${b.kind === 'digital' ? 'Este livro está na sua pasta. Corrigir muda o nome do arquivo, e excluir tira o arquivo da pasta.' : 'Este livro está na sua planilha. Corrigir e excluir mudam a linha dele na planilha.'}</p>`)}
       </div>
       <div class="detail-cover">
         ${coverHTML(b)}
         <div class="cover-actions">
-          <label class="btn ghost small">Trocar capa<input type="file" accept="image/*" capture="environment" hidden data-cover-file></label>
+          <label class="btn ghost small">Trocar capa<input type="file" accept="image/*" ${tablet ? '' : 'capture="environment"'} hidden data-cover-file></label>
         </div>
       </div>
     </div>`;
@@ -453,6 +463,10 @@ $('#sheet').addEventListener('click', async (e) => {
       await api(`/api/books/${id}/open${act === 'reveal' ? '?pasta=1' : ''}`, { method: 'POST' });
       toast(act === 'open' ? 'Abrindo o livro no programa do computador…' : 'Abrindo a pasta…');
     }
+    if (act === 'ler') await readBook(id, e.target.closest('[data-act]'));
+    if (act === 'soltar') { await tablet.removeFile(id); toast('Tirado do tablet. Continua no computador.'); openBook(id); refresh({ keep: true }); }
+    if (act === 'edit') openForm(null, await api(`/api/books/${id}`));
+    if (act === 'remove') await removeBook(await api(`/api/books/${id}`));
     if (act === 'fav') {
       const b = await api(`/api/books/${id}`);
       await send(`/api/books/${id}`, 'PUT', { favorite: b.favorite ? 0 : 1 });
@@ -479,6 +493,49 @@ $('#sheet').addEventListener('change', async (e) => {
   openBook(id); refresh();
 });
 
+// ---------- ler no tablet ----------
+function tabletActions(b, canOpen) {
+  if (!canOpen) return '';
+  const here = tablet.isHere(b.id);
+  const label = !reader.CAN_READ.includes(b.file_type) ? 'Abrir em outro aplicativo' : !here ? `Baixar e ler${b.file_size ? ` (${fmtSize(b.file_size)})` : ''}` : reader.placeOf(b.id) ? 'Continuar lendo' : 'Ler';
+  return `<button class="btn ink" data-act="ler">${label}</button>${here ? '<button class="btn ghost" data-act="soltar">Tirar do tablet</button>' : ''}`;
+}
+async function readBook(id, btn) {
+  const b = await api(`/api/books/${id}`);
+  let blob = await tablet.fileOf(id);
+  if (!blob) {
+    const label = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = 'Baixando…';
+    try { blob = await tablet.download(id, (p) => { btn.textContent = p === null ? 'Baixando…' : `Baixando… ${p}%`; }); } finally { btn.disabled = false; btn.textContent = label; }
+    refresh({ keep: true });
+    // a pessoa pode ter fechado a ficha enquanto baixava: não abre o livro por cima
+    if (!btn.isConnected || !$('#sheet').open) { toast(`“${b.title}” já está no tablet.`); return; }
+  }
+  if (reader.CAN_READ.includes(b.file_type)) await reader.openReader(b, blob, { onAwake: tablet.keepAwake });
+  else await tablet.openOutside(b, blob);
+}
+addEventListener('ache:leitura', (e) => { if ($('#sheet').open) openBook(e.detail); });
+
+// ---------- excluir ----------
+async function removeBook(b) {
+  const text = b.kind === 'digital'
+    ? `Excluir “${b.title}”? O arquivo sai da pasta dos livros digitais. Uma cópia fica guardada no computador, em livros-excluidos.`
+    : `Excluir “${b.title}”? A linha dele sai da planilha. Antes, o acheBook guarda uma cópia da planilha.`;
+  if (!(await confirmBox(text))) return;
+  let r = null;
+  try { r = await api(`/api/books/${b.id}/fonte`, { method: 'DELETE' }); } catch (err) {
+    if (!err.rows) throw err;
+    if (!(await confirmBox(`“${b.title}” aparece em ${err.rows} linhas da planilha. Excluir todas?`))) return;
+    r = await api(`/api/books/${b.id}/fonte?todas=1`, { method: 'DELETE' });
+  }
+  if (tablet) { await tablet.removeFile(b.id); reader.forgetPlace(b.id); }
+  ownChange = Date.now();
+  $('#sheet').close();
+  toast(`“${b.title}” saiu da estante.`);
+  await afterChange();
+}
+
 async function shrinkImage(file) {
   const img = await createImageBitmap(file);
   const scale = Math.min(1, 800 / img.width);
@@ -503,6 +560,7 @@ let sources = { sheet: {}, folder: {} };
 let bookFile = null;
 const baseName = (p) => String(p || '').split(/[\\/]/).pop();
 
+let editing = null; // livro sendo corrigido, ou null quando é um livro novo
 function setKind(kind) {
   form.dataset.kind = kind;
   form.querySelector(`input[name=kind][value=${kind}]`).checked = true;
@@ -512,19 +570,32 @@ function setKind(kind) {
     : (dest ? `O arquivo vai ser copiado para a pasta <b>${esc(baseName(dest))}</b> e aparecer na estante.` : 'Primeiro escolha a pasta dos livros digitais em Planilha e pasta.');
   $('#form-save').textContent = kind === 'fisico' ? 'Adicionar na planilha' : 'Copiar para a pasta';
   $('#form-save').disabled = !dest;
+  if (editing) {
+    $('#form-dest').innerHTML = kind === 'fisico' ? `A correção vai para a planilha <b>${esc(baseName(dest))}</b>.` : `O arquivo <b>${esc(baseName(editing.file_path))}</b> vai mudar de nome na pasta.`;
+    $('#form-save').textContent = 'Salvar correção';
+  }
 }
 
-async function openForm(kind = 'fisico') {
+async function openForm(kind = 'fisico', book = null) {
+  editing = book;
+  if (book) kind = book.kind;
   form.reset();
+  form.classList.toggle('is-edit', Boolean(book));
+  $('#form-title').textContent = book ? 'Corrigir livro' : 'Adicionar livro';
   bookFile = null;
   showFile();
   $('#form-error').textContent = '';
   $('#isbn-msg').textContent = '';
   sources = await api('/api/sources').catch(() => sources);
   $('#subfolder').innerHTML = `<option value="">Direto na pasta, sem assunto</option>${(sources.folder.subfolders || []).map((f) => `<option>${esc(f)}</option>`).join('')}`;
+  if (book) {
+    for (const f of FORM_FIELDS) form.elements[f].value = book[f] ?? '';
+    // no livro digital, a primeira pasta do assunto é a subpasta onde ele está
+    if (kind === 'digital') { const sub = String(book.subjects || '').split(', ')[0]; if ((sources.folder.subfolders || []).includes(sub)) form.elements.subfolder.value = sub; }
+  }
   setKind(kind);
   $('#form-dlg').showModal();
-  form.elements[kind === 'fisico' ? 'isbn' : 'title'].focus();
+  form.elements[kind === 'fisico' && !book ? 'isbn' : 'title'].focus();
 }
 $('#add-book').addEventListener('click', () => openForm());
 form.addEventListener('change', (e) => { if (e.target.name === 'kind') setKind(e.target.value); });
@@ -532,8 +603,8 @@ $('#form-dlg').addEventListener('click', (e) => { if (e.target === e.currentTarg
 
 function showFile() {
   $('#file-drop').classList.toggle('has-file', Boolean(bookFile));
-  $('#file-name').textContent = bookFile ? bookFile.name : 'Solte o arquivo do livro aqui';
-  $('#file-sub').textContent = bookFile ? `${(bookFile.size / 1048576).toFixed(1).replace('.', ',')} MB. Clique para trocar.` : 'ou clique para escolher (PDF, EPUB e outros)';
+  $('#file-name').textContent = bookFile ? bookFile.name : tablet ? 'Toque para escolher o arquivo do livro' : 'Solte o arquivo do livro aqui';
+  $('#file-sub').textContent = bookFile ? `${(bookFile.size / 1048576).toFixed(1).replace('.', ',')} MB. ${tablet ? 'Toque' : 'Clique'} para trocar.` : tablet ? 'PDF, EPUB e outros' : 'ou clique para escolher (PDF, EPUB e outros)';
 }
 function pickFile(f) {
   if (!f) return;
@@ -577,16 +648,27 @@ form.addEventListener('submit', async (e) => {
   for (const f of FORM_FIELDS) data[f] = form.elements[f].value.trim();
   const err = $('#form-error');
   err.textContent = '';
-  if (kind === 'digital' && !bookFile) { err.textContent = 'Escolha o arquivo do livro.'; return; }
+  if (kind === 'digital' && !bookFile && !editing) { err.textContent = 'Escolha o arquivo do livro.'; return; }
   if (!data.title) { err.textContent = 'Escreva pelo menos o título do livro.'; form.elements.title.focus(); return; }
   const btn = $('#form-save');
   const label = btn.textContent;
   btn.disabled = true;
-  btn.textContent = kind === 'fisico' ? 'Gravando na planilha…' : 'Copiando o arquivo…';
+  btn.textContent = editing ? 'Salvando…' : kind === 'fisico' ? 'Gravando na planilha…' : 'Copiando o arquivo…';
   try {
     let r;
+    if (editing) {
+      const id = editing.id;
+      const body = kind === 'fisico' ? data : { title: data.title, authors: data.authors, year: data.year, subfolder: form.elements.subfolder.value };
+      await send(`/api/books/${id}/fonte`, 'PUT', body);
+      ownChange = Date.now();
+      $('#form-dlg').close();
+      toast(kind === 'fisico' ? 'Correção gravada na planilha.' : 'Correção gravada no nome do arquivo.');
+      await afterChange();
+      openBook(id);
+      return;
+    }
     if (kind === 'fisico') {
-      r = await fetch('/api/sheet/add', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }).then(async (x) => ({ status: x.status, ...(await x.json()) }));
+      r = await net('/api/sheet/add', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }).then(async (x) => ({ status: x.status, ...(await x.json()) }));
       if (r.status === 409 && r.duplicate) {
         if (!(await confirmBox(`${r.error} Quer adicionar outro exemplar mesmo assim?`, 'Adicionar mesmo assim'))) return;
         r = await send('/api/sheet/add', 'POST', { ...data, force: true });
@@ -614,7 +696,7 @@ async function loadSources() {
     if (!src.path) return { cls: '', html: empty };
     if (src.error) return { cls: 'err', html: `<span class="live"></span>${esc(src.error)}` };
     const warn = src.warning ? `<small class="src-warn">${esc(src.warning)}</small>` : '';
-    return { cls: src.warning && !src.count ? 'warn' : '', html: `<span class="live"></span><b>${esc(baseName(src.path))}</b><small class="src-path">${esc(src.path)}</small>${src.count} ${src.count === 1 ? noun[0] : noun[1]} na estante${src.at ? `, conferido às ${hhmm(src.at)}` : ''}. Mudou lá, muda aqui.${warn}` };
+    return { cls: src.warning && !src.count ? 'warn' : '', html: `<span class="live"></span><b>${esc(baseName(src.path))}</b>${tablet ? '<br>' : `<small class="src-path">${esc(src.path)}</small>`}${src.count} ${src.count === 1 ? noun[0] : noun[1]} na estante${src.at ? `, conferido às ${hhmm(src.at)}` : ''}. Mudou lá, muda aqui.${warn}` };
   };
   const a = line(sources.sheet, ['livro de papel', 'livros de papel'], 'Nenhuma planilha escolhida ainda. Clique em Escolher a planilha.');
   const b = line(sources.folder, ['livro digital', 'livros digitais'], 'Nenhuma pasta escolhida ainda. Clique em Escolher a pasta.');
@@ -725,7 +807,7 @@ document.addEventListener('visibilitychange', pollVersion);
 let pdfjs = null;
 let pdfBusy = false;
 async function pdfCovers() {
-  if (pdfBusy) return;
+  if (pdfBusy || tablet) return; // no tablet isso baixaria todos os livros: as capas vêm prontas do computador
   pdfBusy = true;
   try {
     const { items } = await api('/api/books?kind=digital&limit=500&sort=recentes');
@@ -780,6 +862,7 @@ function watchCovers() {
 
 // ---------- configurações ----------
 async function loadSettings() {
+  if (tablet) await tabletSettings(); else tabletCard(await api('/api/tablet').catch(() => null));
   const c = await api('/api/config');
   state.aiReady = c.ai;
   state.aiProvider = c.aiProvider;
@@ -787,6 +870,58 @@ async function loadSettings() {
   st.className = `status${c.ai ? ' on' : ''}`;
   st.textContent = c.ai ? `Ligada, usando ${c.aiProvider === 'gemini' ? 'o Gemini, do Google' : 'o Claude, da Anthropic'}.` : 'Desligada. Cole uma chave do Gemini (Google AI Studio) ou do Claude para ligar.';
   $('#ai-remove').hidden = !c.aiKeySaved;
+}
+// No computador: ligar o tablet com um código
+let cardTimer;
+function tabletCard(t) {
+  clearTimeout(cardTimer);
+  if (!t) return;
+  $('#tab-status').className = `status${t.on ? ' on' : ''}`;
+  $('#tab-status').textContent = t.error || (t.on ? (t.devices.length ? 'Ligado na rede de casa.' : 'Esperando o tablet.') : 'Desligado.');
+  const box = $('#tab-code');
+  box.hidden = !t.code;
+  if (t.code) {
+    $('#tab-digits').textContent = `${t.code.value.slice(0, 3)} ${t.code.value.slice(3)}`;
+    $('#tab-addr').textContent = t.addresses[0] || 'este computador está sem rede';
+  }
+  $('#tab-new').textContent = t.devices.length ? 'Ligar outro tablet' : 'Ligar um tablet';
+  $('#tab-off').hidden = !t.on;
+  $('#tab-list').innerHTML = t.devices.map((d) => `<li><span><b>${esc(d.name)}</b> desde ${new Date(d.since).toLocaleDateString('pt-BR')}</span><button class="btn ghost small" data-forget="${esc(d.id)}">Desligar este</button></li>`).join('');
+  // enquanto o código está na tela, confere se o tablet já entrou
+  if (t.code) cardTimer = setTimeout(async () => { if ($('.view[data-view=ajustes]').classList.contains('is-on')) tabletCard(await api('/api/tablet').catch(() => null)); }, 2500);
+}
+$('#tab-new').addEventListener('click', async () => { try { tabletCard(await api('/api/tablet/codigo', { method: 'POST' })); } catch (e) { toast(e.message); } });
+$('#tab-off').addEventListener('click', async () => { if (await confirmBox('Desligar todos os tablets? Para usar de novo, será preciso digitar um código novo.', 'Desligar')) tabletCard(await api('/api/tablet/desligar', { method: 'POST' })); });
+$('#tab-list').addEventListener('click', async (e) => { const id = e.target.closest('[data-forget]')?.dataset.forget; if (id) tabletCard(await api(`/api/tablet/aparelhos/${id}`, { method: 'DELETE' })); });
+
+// No tablet: como está a ligação e quanto espaço os livros ocupam
+async function tabletSettings() {
+  const c = tablet.connection();
+  const u = await tablet.usage();
+  $('#here-status').className = `status${c.online ? ' on' : ''}`;
+  $('#here-status').textContent = c.online ? `Ligado ao computador ${c.name}.` : 'O computador não está respondendo. Dá para consultar a estante e ler os livros baixados.';
+  $('#here-files').textContent = u.count ? `${nLivros(u.count)} no tablet, ocupando ${fmtSize(u.size)}.` : 'Nenhum livro baixado ainda.';
+}
+function showConnection() {
+  const on = tablet.connection().online;
+  $('#conn').className = `conn tablet-only${on ? ' on' : ''}`;
+  $('#conn').textContent = on ? 'Computador ligado' : 'Sem o computador';
+}
+if (tablet) {
+  $('.top .logo').addEventListener('click', (e) => { e.preventDefault(); show('biblioteca'); });
+  $('#book-file').removeAttribute('accept'); // o Android esconde EPUB e MOBI quando há filtro por extensão
+  tablet.on('conexao', () => { showConnection(); if ($('.view[data-view=ajustes]').classList.contains('is-on')) tabletSettings(); });
+  tablet.on('catalogo', (changed) => { if (!changed && $('.view[data-view=biblioteca]').classList.contains('is-on') && !state.why) refresh({ keep: true }); });
+  $('#here-off').addEventListener('click', async () => { if (await confirmBox('Desligar este tablet do computador? Os livros baixados saem do tablet, mas continuam no computador.', 'Desligar')) tablet.disconnect(); });
+  // botão Voltar do Android: fecha o que estiver aberto antes de sair
+  window.acheVoltar = () => {
+    if (reader.closeReader()) return true;
+    const top = [...document.querySelectorAll('dialog[open]')].pop();
+    if (top?.id === 'sheet') { closeSheet(); return true; }
+    if (top && !top.classList.contains('pair')) { top.close(); return true; }
+    if (!top && !$('.view[data-view=biblioteca]').classList.contains('is-on')) { show('biblioteca'); return true; }
+    return false;
+  };
 }
 $('#ai-form').addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -821,6 +956,7 @@ document.addEventListener('keydown', (e) => {
 
 // ---------- início ----------
 (async () => {
+  if (tablet) { await tablet.ready; showConnection(); }
   await loadSettings().catch(() => {});
   const params = new URLSearchParams(location.search);
   if (params.get('campo')) pickField(params.get('campo'));

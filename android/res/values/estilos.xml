@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <color name="papel">#ECE6DA</color>
+  <color name="tinta">#1B1F3B</color>
+  <style name="Tema" parent="@android:style/Theme.Material.Light.NoActionBar">
+    <item name="android:windowBackground">@color/papel</item>
+    <item name="android:statusBarColor">@color/papel</item>
+    <item name="android:navigationBarColor">@color/papel</item>
+    <item name="android:windowLightStatusBar">true</item>
+    <item name="android:windowLightNavigationBar">true</item>
+    <item name="android:colorAccent">#2A3F9E</item>
+  </style>
+</resources>

@@ -19,6 +19,7 @@
       <button class="nav-btn" data-view="ajustes">Ajustes</button>
     </nav>
     <div class="top-actions">
+      <span class="conn tablet-only" id="conn" role="status"></span>
       <button class="icon-btn" id="theme" aria-label="Alternar entre claro e escuro" title="Claro ou escuro">
         <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9Z"/></svg>
       </button>
@@ -66,6 +67,7 @@
           <button class="kind" role="radio" aria-checked="false" data-kind="fisico">De papel <span id="n-fis"></span></button>
           <button class="kind" role="radio" aria-checked="false" data-kind="digital">Digitais <span id="n-dig"></span></button>
           <button class="kind" role="radio" aria-checked="false" data-kind="fav">Favoritos <span id="n-fav"></span></button>
+          <button class="kind tablet-only" role="radio" aria-checked="false" data-kind="tablet">No tablet <span id="n-tab"></span></button>
         </div>
         <div class="tool-right">
           <label class="sort"><span>Ordem</span>
@@ -128,7 +130,7 @@
               <p class="src-status" id="sheet-status">Nenhuma planilha escolhida ainda.</p>
             </div>
           </div>
-          <button type="button" class="drop pick-tile" data-pick="sheet">
+          <button type="button" class="drop pick-tile pc-only" data-pick="sheet">
             <svg class="rim" aria-hidden="true"><rect x="1" y="1" rx="10" ry="10"/></svg>
             <span class="sheet-glyph" aria-hidden="true"><i></i><i></i><i></i></span>
             <strong class="pick-label">Escolher a planilha</strong>
@@ -148,7 +150,7 @@
               <p class="src-status" id="folder-status">Nenhuma pasta escolhida ainda.</p>
             </div>
           </div>
-          <button type="button" class="drop pick-tile" data-pick="folder">
+          <button type="button" class="drop pick-tile pc-only" data-pick="folder">
             <svg class="rim" aria-hidden="true"><rect x="1" y="1" rx="10" ry="10"/></svg>
             <span class="folder" aria-hidden="true"><span class="back"></span><span class="paper"></span><span class="paper p2"></span><span class="glass"></span></span>
             <strong class="pick-label">Escolher a pasta</strong>
@@ -181,7 +183,25 @@
     <section class="view" data-view="ajustes" aria-labelledby="h-aj">
       <h1 id="h-aj" class="page-title">Ajustes</h1>
       <div class="settings">
-        <article class="set">
+        <article class="set pc-only" id="tab-card">
+          <h2>Ler no tablet</h2>
+          <p>Abra a mesma estante no tablet, pela rede de casa. Ele também adiciona, corrige e exclui livros. O computador precisa estar ligado, com o acheBook aberto.</p>
+          <p class="status" id="tab-status"></p>
+          <div class="tab-code" id="tab-code" hidden>
+            <span>Digite este código no tablet. Vale por 10 minutos.</span>
+            <strong id="tab-digits"></strong>
+            <small>Se o tablet pedir o endereço: <b id="tab-addr"></b>. Se o Windows perguntar, permita o acesso em redes privadas.</small>
+          </div>
+          <ul class="tab-list" id="tab-list"></ul>
+          <div class="row"><button class="btn ink" id="tab-new">Ligar um tablet</button><button class="btn ghost" id="tab-off" hidden>Desligar todos</button></div>
+        </article>
+        <article class="set tablet-only">
+          <h2>Este tablet</h2>
+          <p class="status" id="here-status"></p>
+          <p id="here-files"></p>
+          <button class="btn ghost" id="here-off">Desligar do computador</button>
+        </article>
+        <article class="set pc-only">
           <h2>Descrever o livro</h2>
           <p>Quando você não lembra o título, dá para descrever do jeito que lembra: “aquele livro antigo de um monge sobre seguir Jesus”. Quem procura é uma IA (Gemini, do Google, ou Claude, da Anthropic), com uma chave de API. A lista dos seus livros só sai do computador no momento dessa busca.</p>
           <p class="status" id="ai-status"></p>
@@ -192,12 +212,12 @@
           </form>
           <button class="btn ghost small" id="ai-remove" hidden>Remover chave</button>
         </article>
-        <article class="set">
+        <article class="set pc-only">
           <h2>Capas e dados</h2>
           <p>O acheBook procura capas e informações pelo ISBN (BrasilAPI e Open Library) e guarda tudo no computador. Depois disso, funciona sem internet.</p>
           <button class="btn ghost" id="enrich-all">Procurar capas que faltam</button>
         </article>
-        <article class="set">
+        <article class="set pc-only">
           <h2>Cópia de segurança</h2>
           <p>Baixe toda a biblioteca numa planilha. Bom para guardar num pen drive ou mandar para a família.</p>
           <a class="btn ghost" href="/api/export.csv" download>Baixar planilha da biblioteca</a>
@@ -218,12 +238,12 @@
         <h2 id="form-title">Adicionar livro</h2>
         <button type="button" class="icon-btn" data-close aria-label="Fechar">✕</button>
       </header>
-      <div class="kind-switch" role="radiogroup" aria-label="Tipo de livro">
+      <div class="kind-switch only-new" role="radiogroup" aria-label="Tipo de livro">
         <label><input type="radio" name="kind" value="fisico" checked> Livro de papel</label>
         <label><input type="radio" name="kind" value="digital"> Livro digital</label>
       </div>
       <p class="form-dest" id="form-dest"></p>
-      <fieldset class="only-digital">
+      <fieldset class="only-digital only-new">
         <legend>Arquivo do livro</legend>
         <label class="drop drop-file" id="file-drop">
           <svg class="rim" aria-hidden="true"><rect x="1" y="1" rx="10" ry="10"/></svg>
@@ -288,7 +308,7 @@
     </form>
   </dialog>
 
-  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <div class="toast" id="toast" popover="manual" role="status" aria-live="polite"></div>
   <script type="module" src="/js/app.js"></script>
 </body>
 </html>

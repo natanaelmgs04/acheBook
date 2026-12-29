@@ -1,0 +1,44 @@
+/* Só no tablet: tela de ligar ao computador, leitor e alvos de toque maiores */
+.pc-only { display: none !important; }
+.top, main { padding-left: max(1rem, env(safe-area-inset-left)); padding-right: max(1rem, env(safe-area-inset-right)); }
+.nav-btn, .field, .kind, .view-btn { min-height: 48px; }
+button, a, label { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+.arc { touch-action: pan-y; }
+.nav-btn, .top .btn { white-space: nowrap; }
+@media (max-width: 1000px) { .top { gap: 1.4rem; } .top-nav { gap: 1.3rem; } .conn { font-size: 0; gap: 0; } .conn::before { width: 12px; height: 12px; } }
+
+.conn { display: inline-flex; align-items: center; gap: .45rem; font-size: .9rem; color: var(--a-fg-soft); }
+.conn::before { content: ''; width: .6em; height: .6em; border-radius: 50%; background: var(--a-warn); }
+.conn.on::before { background: var(--a-yes); }
+
+.pair { position: fixed; inset: 0; width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; border: 0; padding: 1.5rem; background: var(--a-bg); overflow-y: auto; }
+.pair::backdrop { background: var(--a-bg); }
+.pair-in { max-width: 560px; min-height: 100%; margin: 0 auto; display: grid; align-content: center; gap: 1.1rem; }
+.pair-in .logo { color: var(--a-fg); justify-self: start; }
+.pair-in h1 { font-family: var(--font-book); font-weight: 600; color: var(--a-accent); font-size: 2.4rem; line-height: 1.1; margin: .4rem 0 0; }
+.pair-in ol { margin: 0; padding-left: 1.3em; display: grid; gap: .5rem; font-size: 1.1rem; color: var(--a-fg-soft); }
+.pair-in b { color: var(--a-fg); }
+.pair-in .f { display: grid; gap: .35rem; }
+.pair-in input[name=codigo] { font-size: 2rem; letter-spacing: .18em; font-variant-numeric: tabular-nums; min-height: 72px; background: var(--a-sheet); }
+.pair-in .form-error { margin: 0; }
+
+.reader { position: fixed; inset: 0; width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: var(--a-bg); overflow: hidden; }
+.reader[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
+.rd-top, .rd-foot { display: flex; align-items: center; gap: .6rem; padding: .5rem .8rem; background: var(--a-sheet); }
+.rd-top { border-bottom: 1px solid var(--a-rule); }
+.rd-foot { border-top: 1px solid var(--a-rule); }
+.rd-top h1 { flex: 1; min-width: 0; margin: 0 .4rem; font-family: var(--font-book); font-size: 1.1rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.reader .btn { padding: 0 1rem; min-width: 52px; flex: none; }
+.rd-foot .btn { font-size: 1.6rem; line-height: 1; }
+.rd-foot input { flex: 1; min-width: 0; height: 48px; accent-color: var(--a-accent); }
+.rd-where { flex: none; min-width: 9.5em; text-align: center; font-variant-numeric: tabular-nums; color: var(--a-fg-soft); }
+.rd-body { overflow: auto; position: relative; outline: none; overscroll-behavior: contain; }
+.rd-wait { padding: 4rem 1.5rem; text-align: center; font-size: 1.15rem; color: var(--a-fg-soft); }
+.rd-pages { margin: 0 auto; padding: 8px 0; position: relative; }
+.rd-page { width: 100%; margin: 0 0 12px; background: #fff; color: #444; box-shadow: 0 1px 6px rgba(0, 0, 0, .18); }
+.rd-page canvas { display: block; width: 100%; height: 100%; }
+.rd-frame { display: block; width: 100%; height: 100%; border: 0; }
+.rd-text { max-width: 42em; margin: 0 auto; padding: 1.6rem 1.4rem 4rem; font-family: var(--font-book); line-height: 1.65; white-space: pre-wrap; overflow-wrap: break-word; }
+.rd-toc { position: absolute; z-index: 3; top: 66px; right: .8rem; width: min(420px, 90vw); max-height: 70dvh; overflow-y: auto; background: var(--a-sheet); border: 1px solid var(--a-rule); border-radius: 6px; box-shadow: 0 30px 60px -20px rgba(20, 14, 4, .5); }
+.rd-toc button { display: block; width: 100%; min-height: 52px; padding: .7rem 1rem; text-align: left; border: 0; border-bottom: 1px solid var(--a-rule); background: none; cursor: pointer; }
+@media (max-width: 700px) { .rd-top h1 { display: none; } .rd-top { justify-content: space-between; } .rd-where { min-width: 0; font-size: .85rem; } }

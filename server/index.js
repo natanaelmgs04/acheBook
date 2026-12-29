@@ -283,6 +283,8 @@ app.use('/covers', express.static(COVERS, { maxAge: '30d' }));
 app.use('/vendor/fonts/literata', express.static(path.join(ROOT, 'node_modules', '@fontsource-variable', 'literata'), { maxAge: '30d' }));
 app.use('/vendor/fonts/bricolage', express.static(path.join(ROOT, 'node_modules', '@fontsource-variable', 'bricolage-grotesque'), { maxAge: '30d' }));
 app.use('/vendor/pdfjs', express.static(path.join(ROOT, 'node_modules', 'pdfjs-dist', 'build')));
+app.use('/vendor/pdfjs-dist', express.static(path.join(ROOT, 'node_modules', 'pdfjs-dist')));
+app.use('/vendor/jszip', express.static(path.join(ROOT, 'node_modules', 'jszip', 'dist'), { maxAge: '30d' }));
 app.use('/vendor/three', express.static(path.join(ROOT, 'node_modules', 'three'), { maxAge: '30d' }));
 app.use('/vendor/gsap', express.static(path.join(ROOT, 'node_modules', 'gsap'), { maxAge: '30d' }));
 app.use('/vendor/lenis', express.static(path.join(ROOT, 'node_modules', 'lenis', 'dist'), { maxAge: '30d' }));

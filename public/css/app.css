@@ -443,7 +443,7 @@ dialog { color: var(--a-fg); }
 .status.on { color: var(--a-yes); }
 
 .toast {
-  position: fixed; left: 50%; bottom: 1.6rem; transform: translate(-50%, calc(100% + 3rem)); visibility: hidden; z-index: 100;
+  position: fixed; inset: auto auto 1.6rem 50%; margin: 0; border: 0; transform: translate(-50%, calc(100% + 3rem)); visibility: hidden; z-index: 100;
   background: var(--a-fg); color: var(--a-bg); padding: .9rem 1.3rem; border-radius: 4px; font-weight: 600;
   transition: transform .35s var(--ease-spring), visibility 0s .35s; max-width: 92vw; text-align: center;
 }
@@ -514,3 +514,12 @@ dialog { color: var(--a-fg); }
 .pick-tile.over .sheet-glyph i:nth-child(2) { transform: rotate(14deg) translate(16px, 0); }
 .pick-tile span:not(.sheet-glyph):not(.folder):not(.folder *) { max-width: 42ch; }
 @media (prefers-reduced-motion: reduce) { .pick-tile .folder, .pick-tile .glass, .pick-tile .paper { transition: none; } }
+
+/* ---------- tablet: o que só aparece num dos dois, e o código de ligação ---------- */
+html:not([data-tablet]) .tablet-only { display: none; }
+.is-edit .only-new { display: none !important; }
+.tab-code { display: grid; gap: .3rem; margin: 0 0 1.2rem; padding: 1.1rem 1.2rem; border-left: 2px solid var(--a-accent); background: var(--a-sheet); }
+.tab-code strong { font-size: 3rem; line-height: 1.15; letter-spacing: .1em; font-variant-numeric: tabular-nums; color: var(--a-accent); }
+.tab-code small { color: var(--a-fg-soft); }
+.tab-list { list-style: none; margin: 0 0 1rem; padding: 0; }
+.tab-list li { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: .6rem 0; border-top: 1px solid var(--a-rule); }
