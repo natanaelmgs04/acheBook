@@ -25,10 +25,10 @@ export async function openReader(book, blob, { onAwake } = {}) {
     <div class="rd-body" tabindex="0"><p class="rd-wait">Abrindo o livro…</p></div>
     <nav class="rd-toc" hidden aria-label="Capítulos"></nav>
     <footer class="rd-foot">
-      <button class="btn ghost" data-r="antes" aria-label="Anterior">‹</button>
+      <button class="btn ghost" data-r="antes" aria-label="Anterior">←</button>
       <input type="range" min="1" max="1" value="1" aria-label="Ir para">
       <span class="rd-where" aria-live="polite"></span>
-      <button class="btn ghost" data-r="depois" aria-label="Próxima">›</button>
+      <button class="btn ghost" data-r="depois" aria-label="Próxima">→</button>
     </footer>`;
   document.body.append(dlg);
   dlg.showModal();
@@ -86,7 +86,7 @@ async function openPdf(blob, ui) {
   // lê o arquivo aos pedaços, para um livro escaneado de centenas de MB não encher a memória
   const transport = new pdfjs.PDFDataRangeTransport(blob.size, null);
   transport.requestDataRange = (a, b) => blob.slice(a, b).arrayBuffer().then((buf) => transport.onDataRange(a, new Uint8Array(buf)));
-  const task = pdfjs.getDocument({ range: transport, length: blob.size, disableAutoFetch: true, disableStream: true, cMapUrl: `${lib}/cmaps/`, cMapPacked: true, standardFontDataUrl: `${lib}/standard_fonts/`, wasmUrl: `${lib}/wasm/`, iccUrl: `${lib}/iccs/`, isEvalSupported: false });
+  const task = pdfjs.getDocument({ range: transport, length: blob.size, disableAutoFetch: true, disableStream: true, cMapUrl: `${lib}/cmaps/`, cMapPacked: true, standardFontDataUrl: `${lib}/standard_fonts/`, wasmUrl: `${lib}/wasm/`, iccUrl: `${lib}/iccs/`, isEvalSupported: false, useSystemFonts: false });
   const doc = await task.promise.catch((e) => { throw e.name === 'PasswordException' ? friendly('Este PDF é protegido por senha, e o acheBook não consegue abrir.') : e; });
   const n = doc.numPages;
   const first = (await doc.getPage(1)).getViewport({ scale: 1 });
@@ -298,7 +298,7 @@ async function openEpub(blob, ui) {
     });
     const more = d.createElement('p');
     more.style.cssText = 'text-align:center;margin-top:3em;opacity:.65';
-    more.textContent = i < spine.length - 1 ? 'Fim desta parte. Toque em › para continuar.' : 'Fim do livro.';
+    more.textContent = i < spine.length - 1 ? 'Fim desta parte. Toque em → para continuar.' : 'Fim do livro.';
     d.body.append(more);
     ui.status(i + 1, spine.length, `Parte ${i + 1} de ${spine.length}`);
     store();

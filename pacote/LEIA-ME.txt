@@ -7,3 +7,9 @@ acheBook - a estante do vovô Jessé
    na estante sozinho.
 
 Para abrir de novo outro dia: clique duas vezes no atalho "acheBook".
+
+Para ligar o tablet (uma vez só):
+1. Com o acheBook aberto no computador, entre em "Ajustes" e, em "Ler no tablet",
+   clique em "Ligar um tablet". Se o Windows perguntar, permita em redes privadas.
+2. No tablet, abra o acheBook e digite os seis números que apareceram.
+Os dois precisam estar no mesmo Wi-Fi.

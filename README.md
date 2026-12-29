@@ -31,11 +31,22 @@ Acima da caixa de busca dá para escolher onde procurar: **Tudo**, **Título**, 
 - Em **Planilha e pasta**, escolha a planilha dos livros de papel (`.xlsx` ou `.csv`) e a pasta dos livros digitais. A escolha abre a janela normal do Explorador de Arquivos do Windows, então vale qualquer lugar: OneDrive, Google Drive, Dropbox, outra nuvem sincronizada, outro disco, pendrive ou pasta de rede. As colunas são reconhecidas pelo nome: título e subtítulo (separados por `:`), autoria, dados de publicação (editora, cidade, ano), descrição física (edição, páginas, volume), ISBN e assunto. Na pasta, subpastas viram assuntos e o nome do arquivo vira autor e título.
 - O acheBook fica de olho nas duas. Mudou a planilha no Excel ou pôs um PDF na pasta? A estante se atualiza sozinha em poucos segundos. Linha apagada ou arquivo tirado da pasta também sai da estante.
 - **Adicionar livro** grava pelo próprio acheBook: um livro de papel vira uma linha nova na planilha (antes de mexer, uma cópia da planilha é guardada em `copias-da-planilha`, dentro da pasta de dados); um livro digital é copiado para a pasta com o nome "Autor - Título (Ano)", na subpasta escolhida. Se a planilha estiver aberta no Excel, o acheBook pede para fechá-la antes.
-- Para corrigir ou tirar um livro, mude a planilha ou a pasta. Capas, favoritos e o que veio da internet ficam guardados no acheBook.
+- **Corrigir** e **Excluir**, na ficha do livro, mudam a linha da planilha (com cópia antes) ou o arquivo da pasta. O arquivo excluído vai para `livros-excluidos`, na pasta de dados, e pode ser posto de volta. Mudar direto na planilha ou na pasta também vale. Capas, favoritos e o que veio da internet ficam guardados no acheBook.
 - As capas chegam sozinhas pelo ISBN; cada PDF ganha a primeira página como capa.
 - **Ajustes** liga a busca por IA, completa capas que faltam e exporta tudo para planilha.
 
 Para experimentar sem a planilha de verdade, use `samples/biblioteca-do-vovo.xlsx` (26 livros de literatura cristã) e a pasta `samples/digitais` (11 clássicos cristãos de domínio público).
+
+## No tablet (Android)
+
+O aplicativo `acheBook-tablet.apk` mostra a mesma estante no tablet, com leitor de PDF, EPUB e TXT, e adiciona, corrige e exclui livros. Ele conversa com o acheBook aberto no computador, pelo Wi-Fi da casa. Com o computador desligado, dá para consultar a estante e ler os livros já baixados.
+
+1. No computador: **Ajustes**, "Ler no tablet", **Ligar um tablet**. Aparece um código de seis números. Se o Windows perguntar, permita o acesso em redes privadas.
+2. No tablet: abrir o acheBook e digitar o código. Só é preciso uma vez.
+
+O acesso pela rede (porta 4322) só existe depois de ligado em Ajustes, e só para tablets que usaram um código. A tela do computador continua fechada para a rede.
+
+Para montar o APK (JDK e Android SDK com `build-tools` e `platforms;android-36`): `node scripts/montar-apk.mjs`, que grava `dist/acheBook-tablet.apk`. A chave de assinatura fica fora do projeto, em `~/Android/chave-acheBook`. Guarde uma cópia: sem ela, o Android não aceita uma versão nova por cima da instalada.
 
 ## Busca por IA (Gemini ou Claude)
 

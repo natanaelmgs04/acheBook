@@ -5,7 +5,6 @@
 button, a, label { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
 .arc { touch-action: pan-y; }
 .nav-btn, .top .btn { white-space: nowrap; }
-@media (max-width: 1000px) { .top { gap: 1.4rem; } .top-nav { gap: 1.3rem; } .conn { font-size: 0; gap: 0; } .conn::before { width: 12px; height: 12px; } }
 
 .conn { display: inline-flex; align-items: center; gap: .45rem; font-size: .9rem; color: var(--a-fg-soft); }
 .conn::before { content: ''; width: .6em; height: .6em; border-radius: 50%; background: var(--a-warn); }
@@ -42,3 +41,6 @@ button, a, label { -webkit-tap-highlight-color: transparent; touch-action: manip
 .rd-toc { position: absolute; z-index: 3; top: 66px; right: .8rem; width: min(420px, 90vw); max-height: 70dvh; overflow-y: auto; background: var(--a-sheet); border: 1px solid var(--a-rule); border-radius: 6px; box-shadow: 0 30px 60px -20px rgba(20, 14, 4, .5); }
 .rd-toc button { display: block; width: 100%; min-height: 52px; padding: .7rem 1rem; text-align: left; border: 0; border-bottom: 1px solid var(--a-rule); background: none; cursor: pointer; }
 @media (max-width: 700px) { .rd-top h1 { display: none; } .rd-top { justify-content: space-between; } .rd-where { min-width: 0; font-size: .85rem; } }
+.form-foot { padding-bottom: .8rem; }
+/* em pé: o aviso de ligação vira só a bolinha, para o cabeçalho caber (fica por último para valer sobre .conn) */
+@media (max-width: 1000px) { .top { gap: 1.4rem; } .top-nav { gap: 1.3rem; } .conn { font-size: 0; gap: 0; } .conn::before { width: 12px; height: 12px; } }
