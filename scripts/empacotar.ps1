@@ -38,6 +38,8 @@ if ($ComChave) {
 
 $zip = Join-Path $dist 'acheBook-para-o-vovo.zip'
 if (Test-Path $zip) { Remove-Item $zip -Force }
-Compress-Archive -Path $pac -DestinationPath $zip -CompressionLevel Optimal
+# direto pelo .NET: o Compress-Archive guarda tudo na memória antes de gravar e demora demais
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+[IO.Compression.ZipFile]::CreateFromDirectory($pac, $zip, [IO.Compression.CompressionLevel]::Optimal, $true)
 $mb = [math]::Round((Get-Item $zip).Length / 1MB)
 Write-Host "Pronto: $zip ($mb MB)"
