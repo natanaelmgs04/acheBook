@@ -87,7 +87,7 @@ main { padding: 0 clamp(1rem, 3vw, 2.4rem) 4rem; max-width: 1600px; margin: 0 au
 .view { display: none; }
 /* o rodapé fica no fim da tela mesmo com pouca coisa na página */
 body { display: flex; flex-direction: column; }
-main { flex: 1 0 auto; width: 100%; }
+main { flex: 1 0 auto; width: 100%; overflow-x: clip; } /* clip: os livros em 3D da estante alargavam a página, e no tablet a tela escorregava para o lado */
 .app-foot { border-top: 1px solid var(--a-rule); padding: 1rem clamp(1rem, 3vw, 2.4rem) 1.2rem; color: var(--a-fg); }
 .view.is-on { display: block; }
 
