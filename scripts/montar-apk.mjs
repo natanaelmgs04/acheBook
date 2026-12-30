@@ -35,7 +35,7 @@ const util = (f) => !/\.(md|scss|ts)$|[\\/]scss$/.test(f);
 fs.mkdirSync(www, { recursive: true });
 fs.writeFileSync(path.join(www, 'app.html'), tabletHtml(fs.readFileSync(path.join(ROOT, 'public', 'app.html'), 'utf8')));
 for (const f of ['brand.css', 'app.css', 'tablet.css']) copy(`public/css/${f}`, `css/${f}`);
-for (const f of ['app.js', 'net.js', 'tablet.js', 'reader.js', 'search.js', 'shelf-arc.js']) copy(`public/js/${f}`, `js/${f}`);
+for (const f of ['app.js', 'net.js', 'tablet.js', 'reader.js', 'search.js', 'shelf-arc.js', 'assinatura.js']) copy(`public/js/${f}`, `js/${f}`);
 copy('public/img/favicon.svg', 'img/favicon.svg');
 copy('node_modules/@fontsource-variable/literata', 'vendor/fonts/literata', util);
 copy('node_modules/@fontsource-variable/bricolage-grotesque', 'vendor/fonts/bricolage', util);

@@ -100,3 +100,23 @@ button, input, select, textarea { font: inherit; color: inherit; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .001ms !important; transition-duration: .001ms !important; scroll-behavior: auto !important; }
 }
+
+/* ---------- assinatura de quem fez ----------
+   O nome na cor do texto da página e a segunda lâmina no coral do marca-página. */
+.autoria { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .3rem 1rem; }
+.autoria p { margin: 0; font-weight: 600; }
+.autoria a { display: grid; place-items: center; min-height: 48px; color: inherit; }
+.autoria-marca { padding: 0 .4rem; }
+.autoria-marca svg { display: block; width: 226px; height: auto; fill: currentColor; overflow: visible; }
+.autoria-marca path { transition: translate .3s; }
+.autoria-marca .lamina-2 { fill: var(--coral); }
+.autoria-insta { width: 48px; transition: color .2s; }
+.autoria-insta svg { width: 27px; fill: none; stroke: currentColor; stroke-width: 2.1; }
+.autoria-insta .cheio { fill: currentColor; stroke: none; }
+@media (hover: hover) {
+  .autoria-marca:hover .lamina-1 { translate: -20px -18px; }
+  .autoria-marca:hover .lamina-2 { translate: 20px 18px; }
+  .autoria-insta:hover { color: var(--coral); }
+}
+@media (max-width: 760px) { .autoria p { width: 100%; text-align: center; } }
+@media (prefers-reduced-motion: reduce) { .autoria * { transition: none; } }

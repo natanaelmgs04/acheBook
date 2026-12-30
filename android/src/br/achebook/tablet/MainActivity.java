@@ -142,7 +142,13 @@ public class MainActivity extends Activity {
 
     @Override
     public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
-      return !CASA.equals(r.getUrl().getHost()); // o aplicativo não navega para outros endereços
+      Uri u = r.getUrl();
+      if (CASA.equals(u.getHost())) return false;
+      // o aplicativo não navega para outros endereços: link tocado (portfólio, Instagram) abre no navegador ou no aplicativo dele
+      if (r.hasGesture() && "https".equals(u.getScheme())) {
+        try { startActivity(new Intent(Intent.ACTION_VIEW, u)); } catch (ActivityNotFoundException e) { /* tablet sem navegador */ }
+      }
+      return true;
     }
   }
 
