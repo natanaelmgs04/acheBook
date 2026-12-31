@@ -44,3 +44,6 @@ button, a, label { -webkit-tap-highlight-color: transparent; touch-action: manip
 .form-foot { padding-bottom: .8rem; }
 /* em pé: o aviso de ligação vira só a bolinha, para o cabeçalho caber (fica por último para valer sobre .conn) */
 @media (max-width: 1000px) { .top { gap: 1.4rem; } .top-nav { gap: 1.3rem; } .conn { font-size: 0; gap: 0; } .conn::before { width: 12px; height: 12px; } }
+.pair-in input[name=senha] { font-size: 1.4rem; min-height: 64px; background: var(--a-sheet); }
+.pair-in .see { display: flex; align-items: center; gap: .6rem; min-height: 48px; font-size: 1.05rem; }
+.pair-in .see input { width: 22px; height: 22px; accent-color: var(--a-accent); }

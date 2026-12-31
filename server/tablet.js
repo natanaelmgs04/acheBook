@@ -20,8 +20,9 @@ const ALLOWED = {
   PUT: [/^\/api\/books\/\d+\/fonte$/],
   DELETE: [/^\/api\/books\/\d+\/fonte$/],
 };
-const STATIC = /^\/(css|js|img|vendor)\//;
-const sha = (s) => crypto.createHash('sha256').update(s).digest('hex');
+export const STATIC = /^\/(css|js|img|vendor)\//;
+export const bearer = (req) => /^Bearer ([\w-]{20,})$/.exec(req.get('authorization') || '')?.[1];
+export const sha = (s) => crypto.createHash('sha256').update(s).digest('hex');
 const fail = (msg, status) => Object.assign(new Error(msg), { status });
 const baseName = (p) => (p ? String(p).split(/[\\/]/).pop() : null);
 
@@ -38,8 +39,35 @@ export function homeAddresses() {
   return [...new Set(all.map((i) => i.address))].sort((a, b) => rank(a) - rank(b));
 }
 
-export function createTablet({ app, lib, sources, publicDir, ai, port = TABLET_PORT }) {
+// O que um aparelho já liberado pode ver e mudar, igual na rede de casa e na internet
+export function libraryRoutes(net, { app, lib, sources, ai, hello }) {
   const boot = crypto.randomUUID().slice(0, 8);
+  // Muda sempre que algo no catálogo muda (livro, capa, favorito) ou quando o programa reinicia
+  const stamp = () => `${boot}:${lib.db.prepare('SELECT total_changes() AS n').get().n}`;
+
+  net.get('/api/tablet/estado', (req, res) => {
+    const s = sources.info();
+    const src = (x) => ({ ...x, path: baseName(x.path) });
+    res.json({ ...hello(), stamp: stamp(), ...ai(), sources: { version: s.version, sheet: src(s.sheet), folder: src(s.folder) } });
+  });
+  net.get('/api/tablet/catalogo', (req, res) => {
+    const at = stamp(); // antes de ler: se algo mudar no meio, o tablet busca de novo
+    res.json({ stamp: at, books: lib.all().map((b) => ({ ...b, file_path: baseName(b.file_path) })) });
+  });
+  // Por aqui o tablet só muda o favorito. Os outros campos mudam na fonte (/fonte), com cópia guardada.
+  net.put('/api/books/:id', express.json({ limit: '4kb' }), (req, res) => {
+    const b = /^\d+$/.test(req.params.id) && lib.get(+req.params.id);
+    if (!b) return res.status(404).json({ error: 'Livro não encontrado.' });
+    const saved = lib.update(b.id, { favorite: req.body?.favorite ? 1 : 0 });
+    res.json({ ...saved, file_path: baseName(saved.file_path) });
+  });
+  net.use((req, res, next) => {
+    if (ALLOWED[req.method]?.some((r) => r.test(req.path))) return app(req, res, next);
+    res.status(403).json({ error: 'Isso só dá para fazer no computador.' });
+  });
+}
+
+export function createTablet({ app, lib, sources, publicDir, ai, port = TABLET_PORT }) {
   const seen = new Map(); // aparelho -> última visita (na memória, para não gravar no banco a cada consulta)
   let code = null;
   let server = null;
@@ -55,8 +83,6 @@ export function createTablet({ app, lib, sources, publicDir, ai, port = TABLET_P
     return id;
   };
   const hello = () => ({ app: 'acheBook', id: serverId(), nome: os.hostname() });
-  // Muda sempre que algo no catálogo muda (livro, capa, favorito) ou quando o programa reinicia
-  const stamp = () => `${boot}:${lib.db.prepare('SELECT total_changes() AS n').get().n}`;
 
   function newCode() {
     code = { value: String(crypto.randomInt(0, 1e6)).padStart(6, '0'), until: Date.now() + CODE_MINUTES * 60e3, tries: 0 };
@@ -104,33 +130,14 @@ export function createTablet({ app, lib, sources, publicDir, ai, port = TABLET_P
   });
   net.use((req, res, next) => {
     if (req.method === 'GET' && STATIC.test(req.path) && !/\.\.|%2e/i.test(req.path)) return app(req, res, next);
-    const token = /^Bearer ([\w-]{20,})$/.exec(req.get('authorization') || '')?.[1];
+    const token = bearer(req);
     const device = token && devices().find((d) => d.hash === sha(token));
     if (!device) return res.status(401).json({ error: 'Este tablet não está mais ligado ao computador. Ligue de novo com um código.' });
     seen.set(device.id, new Date().toISOString());
     next();
   });
 
-  net.get('/api/tablet/estado', (req, res) => {
-    const s = sources.info();
-    const src = (x) => ({ ...x, path: baseName(x.path) });
-    res.json({ ...hello(), stamp: stamp(), ...ai(), sources: { version: s.version, sheet: src(s.sheet), folder: src(s.folder) } });
-  });
-  net.get('/api/tablet/catalogo', (req, res) => {
-    const at = stamp(); // antes de ler: se algo mudar no meio, o tablet busca de novo
-    res.json({ stamp: at, books: lib.all().map((b) => ({ ...b, file_path: baseName(b.file_path) })) });
-  });
-  // Por aqui o tablet só muda o favorito. Os outros campos mudam na fonte (/fonte), com cópia guardada.
-  net.put('/api/books/:id', express.json({ limit: '4kb' }), (req, res) => {
-    const b = /^\d+$/.test(req.params.id) && lib.get(+req.params.id);
-    if (!b) return res.status(404).json({ error: 'Livro não encontrado.' });
-    const saved = lib.update(b.id, { favorite: req.body?.favorite ? 1 : 0 });
-    res.json({ ...saved, file_path: baseName(saved.file_path) });
-  });
-  net.use((req, res, next) => {
-    if (ALLOWED[req.method]?.some((r) => r.test(req.path))) return app(req, res, next);
-    res.status(403).json({ error: 'Isso só dá para fazer no computador.' });
-  });
+  libraryRoutes(net, { app, lib, sources, ai, hello });
 
   // O tablet pergunta na rede "acheBook?" e o computador responde, então ninguém digita endereço
   // e o tablet se acha de novo quando o roteador troca o número do computador.

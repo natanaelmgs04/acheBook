@@ -5,6 +5,8 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 import { createArc } from './shelf-arc.js';
 import { net, tablet } from './net.js';
 const reader = tablet ? await import('./reader.js') : null;
+const site = Boolean(tablet?.SITE); // aberto pela internet, em qualquer aparelho
+const HERE = site ? 'neste aparelho' : 'no tablet';
 
 const PAGE = 400;
 
@@ -77,7 +79,7 @@ async function stats() {
 }
 
 function marks(b) {
-  const here = tablet?.isHere(b.id) ? ', no tablet' : '';
+  const here = tablet?.isHere(b.id) ? `, ${HERE}` : '';
   const tag = b.status === 'sumiu' ? '<span class="tag gone">sumiu da pasta</span>' : b.kind === 'digital' ? `<span class="tag">${esc((b.file_type || 'digital').toUpperCase())}${here}</span>` : '';
   const mark = b.motivo || state.exact.includes(b.id) ? '<span class="ribbon" aria-hidden="true"></span>' : '';
   return `${mark}${b.favorite ? '<span class="fav-dot" aria-hidden="true">★</span>' : ''}${tag}`;
@@ -464,7 +466,7 @@ $('#sheet').addEventListener('click', async (e) => {
       toast(act === 'open' ? 'Abrindo o livro no programa do computador…' : 'Abrindo a pasta…');
     }
     if (act === 'ler') await readBook(id, e.target.closest('[data-act]'));
-    if (act === 'soltar') { await tablet.removeFile(id); toast('Tirado do tablet. Continua no computador.'); openBook(id); refresh({ keep: true }); }
+    if (act === 'soltar') { await tablet.removeFile(id); toast(site ? 'Tirado deste aparelho. Continua na estante.' : 'Tirado do tablet. Continua no computador.'); openBook(id); refresh({ keep: true }); }
     if (act === 'edit') openForm(null, await api(`/api/books/${id}`));
     if (act === 'remove') await removeBook(await api(`/api/books/${id}`));
     if (act === 'fav') {
@@ -498,7 +500,7 @@ function tabletActions(b, canOpen) {
   if (!canOpen) return '';
   const here = tablet.isHere(b.id);
   const label = !reader.CAN_READ.includes(b.file_type) ? 'Abrir em outro aplicativo' : !here ? `Baixar e ler${b.file_size ? ` (${fmtSize(b.file_size)})` : ''}` : reader.placeOf(b.id) ? 'Continuar lendo' : 'Ler';
-  return `<button class="btn ink" data-act="ler">${label}</button>${here ? '<button class="btn ghost" data-act="soltar">Tirar do tablet</button>' : ''}`;
+  return `<button class="btn ink" data-act="ler">${label}</button>${here ? `<button class="btn ghost" data-act="soltar">Tirar ${site ? 'deste aparelho' : 'do tablet'}</button>` : ''}`;
 }
 async function readBook(id, btn) {
   const b = await api(`/api/books/${id}`);
@@ -510,7 +512,7 @@ async function readBook(id, btn) {
     try { blob = await tablet.download(id, (p) => { btn.textContent = p === null ? 'Baixando…' : `Baixando… ${p}%`; }); } finally { btn.disabled = false; btn.textContent = label; }
     refresh({ keep: true });
     // a pessoa pode ter fechado a ficha enquanto baixava: não abre o livro por cima
-    if (!btn.isConnected || !$('#sheet').open) { toast(`“${b.title}” já está no tablet.`); return; }
+    if (!btn.isConnected || !$('#sheet').open) { toast(`“${b.title}” já está ${HERE}.`); return; }
   }
   if (reader.CAN_READ.includes(b.file_type)) await reader.openReader(b, blob, { onAwake: tablet.keepAwake });
   else await tablet.openOutside(b, blob);
@@ -899,20 +901,24 @@ async function tabletSettings() {
   const c = tablet.connection();
   const u = await tablet.usage();
   $('#here-status').className = `status${c.online ? ' on' : ''}`;
-  $('#here-status').textContent = c.online ? `Ligado ao computador ${c.name}.` : 'O computador não está respondendo. Dá para consultar a estante e ler os livros baixados.';
-  $('#here-files').textContent = u.count ? `${nLivros(u.count)} no tablet, ocupando ${fmtSize(u.size)}.` : 'Nenhum livro baixado ainda.';
+  $('#here-status').textContent = site ? (c.online ? 'Você entrou com a senha.' : 'O acheBook não está respondendo. Dá para consultar a estante e ler os livros baixados.') : c.online ? `Ligado ao computador ${c.name}.` : 'O computador não está respondendo. Dá para consultar a estante e ler os livros baixados.';
+  $('#here-files').textContent = u.count ? `${nLivros(u.count)} ${HERE}, ocupando ${fmtSize(u.size)}.` : 'Nenhum livro baixado ainda.';
 }
 function showConnection() {
   const on = tablet.connection().online;
   $('#conn').className = `conn tablet-only${on ? ' on' : ''}`;
-  $('#conn').textContent = on ? 'Computador ligado' : 'Sem o computador';
+  $('#conn').textContent = site ? (on ? 'Ligado' : 'Sem ligação') : on ? 'Computador ligado' : 'Sem o computador';
 }
 if (tablet) {
-  $('.top .logo').addEventListener('click', (e) => { e.preventDefault(); show('biblioteca'); });
+  if (site) {
+    $('.kind[data-kind=tablet]').firstChild.data = 'Baixados ';
+    $('#here-off').closest('.set').querySelector('h2').textContent = 'Este aparelho';
+    $('#here-off').textContent = 'Sair';
+  } else $('.top .logo').addEventListener('click', (e) => { e.preventDefault(); show('biblioteca'); });
   $('#book-file').removeAttribute('accept'); // o Android esconde EPUB e MOBI quando há filtro por extensão
   tablet.on('conexao', () => { showConnection(); if ($('.view[data-view=ajustes]').classList.contains('is-on')) tabletSettings(); });
   tablet.on('catalogo', (changed) => { if (!changed && $('.view[data-view=biblioteca]').classList.contains('is-on') && !state.why) refresh({ keep: true }); });
-  $('#here-off').addEventListener('click', async () => { if (await confirmBox('Desligar este tablet do computador? Os livros baixados saem do tablet, mas continuam no computador.', 'Desligar')) tablet.disconnect(); });
+  $('#here-off').addEventListener('click', async () => { if (await (site ? confirmBox('Sair do acheBook? Os livros baixados saem deste aparelho, mas continuam na estante. Para voltar, use a senha.', 'Sair') : confirmBox('Desligar este tablet do computador? Os livros baixados saem do tablet, mas continuam no computador.', 'Desligar'))) tablet.disconnect(); });
   // botão Voltar do Android: fecha o que estiver aberto antes de sair
   window.acheVoltar = () => {
     if (reader.closeReader()) return true;
