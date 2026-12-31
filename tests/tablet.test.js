@@ -7,6 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { searchList } from '../public/js/search.js';
 import { openDb } from '../server/db.js';
+import { answer } from '../server/mdns.js';
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'achebook-tablet-'));
 process.env.ACHEBOOK_DATA = tmp;
@@ -40,7 +41,7 @@ test('a porta do tablet só abre quando a pessoa pede o código', async () => {
   const i = await fetch(`${base}/api/tablet/codigo`, { method: 'POST' }).then((r) => r.json());
   assert.equal(i.on, true);
   assert.match(i.code.value, /^\d{6}$/);
-  net = `http://127.0.0.1:${tablet.info().addresses[0]?.split(':')[1]}`;
+  net = `http://127.0.0.1:${(await tablet.info()).addresses[0]?.split(':')[1]}`;
 });
 
 test('sem parear, só as telas: nenhum livro', async () => {
@@ -53,7 +54,7 @@ test('sem parear, só as telas: nenhum livro', async () => {
 });
 
 test('código errado várias vezes deixa de valer; o certo serve uma vez', async () => {
-  const right = tablet.info().code.value;
+  const right = (await tablet.info()).code.value;
   const wrong = right === '000000' ? '111111' : '000000';
   for (let i = 0; i < 4; i++) assert.equal((await call('/api/tablet/parear', { method: 'POST', body: { codigo: wrong } })).status, 403);
   assert.equal((await call('/api/tablet/parear', { method: 'POST', body: { codigo: wrong } })).status, 429);
@@ -63,7 +64,7 @@ test('código errado várias vezes deixa de valer; o certo serve uma vez', async
   assert.equal(ok.status, 200);
   token = ok.json.token;
   assert.equal((await call('/api/tablet/parear', { method: 'POST', body: { codigo: fresh } })).status, 410);
-  assert.equal(tablet.info().devices[0].name, 'Tablet do vovô');
+  assert.equal((await tablet.info()).devices[0].name, 'Tablet do vovô');
   assert.ok(!lib.getSetting('tablet_devices').includes(token), 'a senha do tablet não fica guardada em texto');
 });
 
@@ -93,6 +94,26 @@ test('só o aplicativo pode chamar de outra origem', async () => {
   assert.equal((await call('/api/tablet/ola', { headers: { Origin: 'http://outro.com' } })).headers.get('access-control-allow-origin'), null);
 });
 
+test('a câmera leva ao endereço com o código, e o nome fixo responde só por ele', async () => {
+  const code = tablet.newCode();
+  const i = await tablet.info();
+  if (i.addresses.length) assert.equal(i.link, `http://${i.addresses[0]}/ligar#${code}`);
+  const page = await call('/ligar', { auth: null });
+  assert.equal(page.status, 200);
+  assert.ok(!page.text.includes(code));
+  const ask = (name, type, cls = 1) => Buffer.concat([Buffer.from([0x12, 0x34, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0]), ...name.split('.').map((p) => Buffer.concat([Buffer.from([p.length]), Buffer.from(p)])), Buffer.from([0, 0, type, cls >> 8, cls & 255])]);
+  const a = answer(ask('AcheBook.local', 1), '192.168.0.7', true);
+  assert.deepEqual([...a.data.subarray(-4)], [192, 168, 0, 7]);
+  assert.equal(a.data.readUInt16BE(0), 0x1234);
+  assert.equal(a.unicast, true);
+  assert.equal(answer(ask('achebook.local', 1), '192.168.0.7', false).unicast, false);
+  assert.equal(answer(ask('achebook.local', 1, 0x8001), '192.168.0.7', false).unicast, true);
+  assert.ok(answer(ask('achebook.local', 28), '192.168.0.7', true));
+  assert.equal(answer(ask('impressora.local', 1), '192.168.0.7', true), null);
+  assert.equal(answer(a.data, '192.168.0.7', true), null, 'não responde a respostas');
+  for (const bad of [Buffer.alloc(0), Buffer.alloc(12, 255), Buffer.from('0000000000010000000000c00c00010001', 'hex')]) assert.equal(answer(bad, '192.168.0.7', true), null);
+});
+
 test('responde quando o tablet procura na rede', async () => {
   const s = dgram.createSocket('udp4');
   const got = new Promise((ok, no) => { s.once('message', (m) => ok(JSON.parse(m))); setTimeout(() => no(new Error('sem resposta')), 3000).unref(); });
@@ -103,7 +124,7 @@ test('responde quando o tablet procura na rede', async () => {
 });
 
 test('tirar o aparelho no computador corta o acesso', async () => {
-  const id = tablet.info().devices[0].id;
+  const id = (await tablet.info()).devices[0].id;
   await fetch(`${base}/api/tablet/aparelhos/${id}`, { method: 'DELETE' });
   assert.equal((await call('/api/tablet/catalogo')).status, 401);
 });

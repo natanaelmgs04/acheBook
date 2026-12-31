@@ -871,6 +871,21 @@ async function loadSettings() {
   st.textContent = c.ai ? `Ligada, usando ${c.aiProvider === 'gemini' ? 'o Gemini, do Google' : 'o Claude, da Anthropic'}.` : 'Desligada. Cole uma chave do Gemini (Google AI Studio) ou do Claude para ligar.';
   $('#ai-remove').hidden = !c.aiKeySaved;
 }
+// O desenho que a câmera do tablet lê: leva direto ao endereço, com o código dentro
+let qrFor = null;
+async function drawQr(link) {
+  $('#tab-qr').hidden = !link;
+  if (!link || qrFor === link) return;
+  const { default: qrcode } = await import('/vendor/qrcode/qrcode.mjs');
+  const q = qrcode(0, 'M');
+  q.addData(link);
+  q.make();
+  const n = q.getModuleCount();
+  let d = '';
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (q.isDark(y, x)) d += `M${x} ${y}h1v1h-1z`;
+  $('#tab-qr').innerHTML = `<svg viewBox="-4 -4 ${n + 8} ${n + 8}" shape-rendering="crispEdges" aria-hidden="true"><path fill="#fff" d="M-4-4h${n + 8}v${n + 8}h-${n + 8}z"/><path fill="#000" d="${d}"/></svg>`;
+  qrFor = link;
+}
 // No computador: ligar o tablet com um código
 let cardTimer;
 function tabletCard(t) {
@@ -883,6 +898,7 @@ function tabletCard(t) {
   if (t.code) {
     $('#tab-digits').textContent = `${t.code.value.slice(0, 3)} ${t.code.value.slice(3)}`;
     $('#tab-addr').textContent = t.addresses[0] || 'este computador está sem rede';
+    drawQr(t.link).catch(() => {});
   }
   $('#tab-new').textContent = t.devices.length ? 'Ligar outro tablet' : 'Ligar um tablet';
   $('#tab-off').hidden = !t.on;

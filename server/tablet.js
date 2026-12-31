@@ -7,6 +7,7 @@ import dgram from 'node:dgram';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { HOME_NAME, openName } from './mdns.js';
 
 export const TABLET_PORT = +(process.env.TABLET_PORT || 4322);
 export const APP_ORIGIN = 'http://achebook.tablet'; // endereço interno das telas dentro do aplicativo
@@ -38,12 +39,38 @@ export function homeAddresses() {
   return [...new Set(all.map((i) => i.address))].sort((a, b) => rank(a) - rank(b));
 }
 
+// O endereço por onde o computador sai para a rede (sem mandar nada): evita mostrar o de uma placa virtual
+export function mainAddress() {
+  return new Promise((ok) => {
+    const s = dgram.createSocket('udp4');
+    const done = (v) => { try { s.close(); } catch { /* já fechou */ } ok(v); };
+    s.once('error', () => done(null));
+    s.connect(53, '192.0.2.1', () => { const a = s.address().address; done(a === '0.0.0.0' || a.startsWith('127.') ? null : a); });
+  });
+}
+
+// Primeira parada de quem aponta a câmera para o código: se o tablet entende o nome fixo, segue por ele,
+// que não muda quando o roteador troca o número do computador. Senão, continua pelo número.
+const linkPage = (port) => `<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>acheBook</title>
+<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#ece6da;color:#1b1f3b;font:1.4rem system-ui,sans-serif}</style></head>
+<body><p>Abrindo o acheBook…</p><script>
+const go = (base) => location.replace(base + '/app' + location.hash);
+const named = 'http://${HOME_NAME}:${port}';
+const probe = new Image();
+const timer = setTimeout(() => { probe.onload = probe.onerror = null; go(''); }, 5000);
+probe.onload = () => { clearTimeout(timer); go(named); };
+probe.onerror = () => { clearTimeout(timer); go(''); };
+probe.src = named + '/img/favicon.svg?' + Date.now();
+</script></body></html>`;
+
 export function createTablet({ app, lib, sources, publicDir, ai, port = TABLET_PORT }) {
   const boot = crypto.randomUUID().slice(0, 8);
   const seen = new Map(); // aparelho -> última visita (na memória, para não gravar no banco a cada consulta)
   let code = null;
   let server = null;
   let finder = null;
+  let nameServer = null;
   let error = null;
 
   const devices = () => { try { return JSON.parse(lib.getSetting('tablet_devices') || '[]'); } catch { return []; } };
@@ -98,6 +125,7 @@ export function createTablet({ app, lib, sources, publicDir, ai, port = TABLET_P
 
   // Sem pareamento: só as telas (que não têm nenhum livro dentro) e o pedido de pareamento
   net.get(['/', '/app'], (req, res) => res.type('html').send(tabletHtml(fs.readFileSync(path.join(publicDir, 'app.html'), 'utf8'))));
+  net.get('/ligar', (req, res) => res.type('html').send(linkPage(server?.address().port ?? port)));
   net.get('/api/tablet/ola', (req, res) => res.json(hello()));
   net.post('/api/tablet/parear', express.json({ limit: '4kb' }), (req, res) => {
     try { res.json(pair(req.body?.codigo, req.body?.nome)); } catch (e) { res.status(e.status || 400).json({ error: e.message }); }
@@ -148,24 +176,30 @@ export function createTablet({ app, lib, sources, publicDir, ai, port = TABLET_P
     if (server) return;
     await new Promise((ok, no) => {
       const s = net.listen(port, '0.0.0.0');
-      s.once('listening', () => { server = s; error = null; openFinder(s.address().port); ok(); });
+      s.once('listening', () => { server = s; error = null; openFinder(s.address().port); if (port) nameServer = openName({ fallback: mainAddress }); ok(); });
       s.once('error', (e) => { error = e.code === 'EADDRINUSE' ? 'Outro programa está usando a porta do tablet. Reinicie o computador e tente de novo.' : e.message; no(fail(error, 500)); });
     });
   }
   async function stop() {
     finder?.close(); finder = null;
+    nameServer?.close(); nameServer = null;
     const s = server; server = null;
     if (s) { s.closeAllConnections?.(); await new Promise((r) => s.close(r)); }
   }
   async function turnOff() { code = null; lib.setSetting('tablet_on', '0'); saveDevices([]); await stop(); }
 
-  function info() {
+  async function info() {
+    const main = await mainAddress();
+    const list = homeAddresses();
+    if (list.includes(main)) list.sort((a, b) => (b === main) - (a === main));
     const c = codeOk();
     const at = server?.address().port ?? port;
     return {
       on: Boolean(server), error,
       code: server && c ? { value: c.value, until: new Date(c.until).toISOString() } : null,
-      addresses: homeAddresses().map((a) => `${a}:${at}`),
+      addresses: list.map((a) => `${a}:${at}`),
+      name: `${HOME_NAME}:${at}`,
+      link: server && c && list.length ? `http://${list[0]}:${at}/ligar#${c.value}` : null,
       devices: devices().map(({ id, name, at: since }) => ({ id, name, since, seen: seen.get(id) || null })),
     };
   }

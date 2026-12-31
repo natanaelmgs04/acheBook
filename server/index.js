@@ -244,10 +244,10 @@ app.post('/api/folder/add', express.raw({ type: () => true, limit: '600mb' }), w
 
 // ---------- tablet: ligar, código e aparelhos (só neste computador; o tablet entra por outra porta) ----------
 const sameSite = (req) => { const o = req.get('origin'); if (o && new URL(o).host !== req.get('host')) throw Object.assign(new Error('Pedido recusado.'), { status: 403 }); };
-app.get('/api/tablet', (req, res) => res.json(tablet.info()));
-app.post('/api/tablet/codigo', wrap(async (req, res) => { sameSite(req); await tablet.start(); tablet.newCode(); res.json(tablet.info()); }));
-app.delete('/api/tablet/aparelhos/:id', wrap((req, res) => { sameSite(req); tablet.forget(req.params.id); res.json(tablet.info()); }));
-app.post('/api/tablet/desligar', wrap(async (req, res) => { sameSite(req); await tablet.turnOff(); res.json(tablet.info()); }));
+app.get('/api/tablet', wrap(async (req, res) => res.json(await tablet.info())));
+app.post('/api/tablet/codigo', wrap(async (req, res) => { sameSite(req); await tablet.start(); tablet.newCode(); res.json(await tablet.info()); }));
+app.delete('/api/tablet/aparelhos/:id', wrap(async (req, res) => { sameSite(req); tablet.forget(req.params.id); res.json(await tablet.info()); }));
+app.post('/api/tablet/desligar', wrap(async (req, res) => { sameSite(req); await tablet.turnOff(); res.json(await tablet.info()); }));
 
 app.get('/api/enrich/status', (req, res) => res.json(enricher.state));
 app.post('/api/enrich/all', (req, res) => {
@@ -284,6 +284,7 @@ app.use('/vendor/fonts/literata', express.static(path.join(ROOT, 'node_modules',
 app.use('/vendor/fonts/bricolage', express.static(path.join(ROOT, 'node_modules', '@fontsource-variable', 'bricolage-grotesque'), { maxAge: '30d' }));
 app.use('/vendor/pdfjs', express.static(path.join(ROOT, 'node_modules', 'pdfjs-dist', 'build')));
 app.use('/vendor/pdfjs-dist', express.static(path.join(ROOT, 'node_modules', 'pdfjs-dist')));
+app.use('/vendor/qrcode', express.static(path.join(ROOT, 'node_modules', 'qrcode-generator', 'dist'), { maxAge: '30d' }));
 app.use('/vendor/jszip', express.static(path.join(ROOT, 'node_modules', 'jszip', 'dist'), { maxAge: '30d' }));
 app.use('/vendor/three', express.static(path.join(ROOT, 'node_modules', 'three'), { maxAge: '30d' }));
 app.use('/vendor/gsap', express.static(path.join(ROOT, 'node_modules', 'gsap'), { maxAge: '30d' }));

@@ -277,7 +277,7 @@ function askPairing(message = '') {
   panel.innerHTML = `<form class="pair-in" method="dialog" novalidate>
       <span class="logo" aria-label="acheBook"><b>ache</b><i>Book</i></span>
       <h1>Ligar ao computador</h1>
-      <ol><li>No computador, abra o acheBook e entre em <b>Ajustes</b>.</li><li>Em “Ler no tablet”, clique em <b>Ligar um tablet</b>.</li><li>Digite aqui os seis números que aparecem lá.</li></ol>
+      <ol><li>No computador, abra o acheBook e entre em <b>Ajustes</b>.</li><li>Em “Ler no tablet”, clique em <b>Ligar um tablet</b>.</li><li>${APP ? 'Digite aqui os seis números que aparecem lá.' : 'Aponte a câmera do tablet para o desenho que aparece lá, ou digite aqui os seis números.'}</li></ol>
       <label class="f"><span>Código do computador</span><input name="codigo" inputmode="numeric" autocomplete="off" maxlength="7" placeholder="000 000"></label>
       <label class="f" data-manual hidden><span>Endereço que aparece embaixo do código</span><input name="endereco" inputmode="url" autocomplete="off" autocapitalize="off" placeholder="192.168.0.10:4322"></label>
       <p class="form-error" role="alert"></p>
@@ -325,6 +325,12 @@ function askPairing(message = '') {
     } catch (ex) { err.textContent = ex.message; } finally { btn.disabled = false; btn.textContent = 'Ligar'; }
   });
   panel.showModal();
-  f.elements.codigo.focus();
+  // veio da câmera: o código já está no endereço, é só ligar
+  const scanned = location.hash.match(/^#(\d{6})$/)?.[1];
+  if (scanned) {
+    history.replaceState(null, '', location.pathname);
+    f.elements.codigo.value = scanned;
+    f.requestSubmit();
+  } else f.elements.codigo.focus();
 }
 if (conn) { pairedDone(); if (stamp) check({ now: true }); else await check({ now: true }); } else askPairing();

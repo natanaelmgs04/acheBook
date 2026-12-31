@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Minha estante, acheBook</title>
   <link rel="icon" href="/img/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="/img/icone-192.png" sizes="192x192" type="image/png">
+  <link rel="apple-touch-icon" href="/img/icone-192.png">
   <link rel="stylesheet" href="/css/brand.css">
   <link rel="stylesheet" href="/css/app.css">
   <script>document.documentElement.dataset.theme = localStorage.getItem('achebook-theme') || 'light';</script>
@@ -185,12 +187,16 @@
       <div class="settings">
         <article class="set pc-only" id="tab-card">
           <h2>Ler no tablet</h2>
-          <p>Abra a mesma estante no tablet, pela rede de casa. Ele também adiciona, corrige e exclui livros. O computador precisa estar ligado, com o acheBook aberto.</p>
+          <p>Abra a mesma estante no navegador do tablet, pela rede de casa, sem instalar nada. Ele também adiciona, corrige e exclui livros. O computador precisa estar ligado, com o acheBook aberto.</p>
           <p class="status" id="tab-status"></p>
           <div class="tab-code" id="tab-code" hidden>
-            <span>Digite este código no tablet. Vale por 10 minutos.</span>
-            <strong id="tab-digits"></strong>
-            <small>Se o tablet pedir o endereço: <b id="tab-addr"></b>. Se o Windows perguntar, permita o acesso em redes privadas.</small>
+            <div class="tab-qr" id="tab-qr" role="img" aria-label="Código para a câmera do tablet"></div>
+            <div>
+              <b class="tab-how">Aponte a câmera do tablet para o desenho e toque no endereço que aparecer.</b>
+              <span>Sem câmera? No navegador do tablet, abra <b id="tab-addr"></b> e digite este código:</span>
+              <strong id="tab-digits"></strong>
+              <small>O código vale por 10 minutos. Os dois precisam estar no mesmo Wi-Fi. Se o Windows perguntar, permita o acesso em redes privadas.</small>
+            </div>
           </div>
           <ul class="tab-list" id="tab-list"></ul>
           <div class="row"><button class="btn ink" id="tab-new">Ligar um tablet</button><button class="btn ghost" id="tab-off" hidden>Desligar todos</button></div>
