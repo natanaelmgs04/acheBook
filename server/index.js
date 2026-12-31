@@ -15,7 +15,6 @@ import { createEnricher, enrichBook, lookupIsbn } from './covers.js';
 import { aiAvailable, aiSearch, providerOf, warmUpAI } from './ai.js';
 import { normalizeIsbn } from './isbn.js';
 import { createTablet } from './tablet.js';
-import { createSite } from './site.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DATA = path.resolve(process.env.ACHEBOOK_DATA || path.join(ROOT, 'data'));
@@ -28,9 +27,7 @@ const enricher = createEnricher(lib, COVERS);
 const sources = createSources({ lib, enricher, dataDir: DATA, log: (m) => console.log(`  ${m}`) });
 const app = express();
 app.disable('x-powered-by');
-const shared = { app, lib, sources, publicDir: path.join(ROOT, 'public'), ai: () => ({ ai: aiAvailable(savedKey()), aiProvider: aiAvailable(savedKey()) ? providerOf(savedKey()) : null }) };
-const tablet = createTablet(shared);
-const site = createSite(shared);
+const tablet = createTablet({ app, lib, sources, publicDir: path.join(ROOT, 'public'), ai: () => ({ ai: aiAvailable(savedKey()), aiProvider: aiAvailable(savedKey()) ? providerOf(savedKey()) : null }) });
 app.use(express.json({ limit: '2mb' }));
 
 const pending = new Map(); // planilhas enviadas aguardando confirmação
@@ -298,11 +295,10 @@ export function start(port = PORT) {
   warmUpAI(savedKey()).catch(() => {});
   sources.start().catch((e) => console.error(e));
   if (tablet.wanted()) tablet.start().catch((e) => console.error(`  tablet: ${e.message}`));
-  if (site.wanted()) site.start().catch((e) => console.error(`  site: ${e.message}`));
   return app.listen(port, '127.0.0.1', () => {
     console.log(`\n  acheBook aberto em http://localhost:${port}\n  (feche esta janela para desligar)\n`);
   });
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) start();
-export { app, lib, sources, tablet, site };
+export { app, lib, sources, tablet };

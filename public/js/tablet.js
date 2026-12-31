@@ -3,8 +3,7 @@
 import { searchList } from './search.js';
 
 const APP = window.AcheNative || null; // existe só dentro do aplicativo Android
-export const SITE = document.documentElement.hasAttribute('data-site'); // aberto pela internet, com senha
-const OFFLINE = SITE ? 'O acheBook não respondeu. Confira a internet e tente de novo daqui a pouco.' : 'O computador não respondeu. Veja se ele está ligado, com o acheBook aberto e no mesmo Wi-Fi.';
+const OFFLINE = 'O computador não respondeu. Veja se ele está ligado, com o acheBook aberto e no mesmo Wi-Fi.';
 
 // ---------- guardado no aparelho ----------
 const db = await new Promise((ok, no) => {
@@ -43,7 +42,7 @@ function setOnline(v) { if (online !== v) { online = v; tell('conexao', v); } }
 const json = (v, status = 200) => new Response(JSON.stringify(v), { status, headers: { 'Content-Type': 'application/json' } });
 
 async function remote(path, { timeout = 120000, signal, ...opts } = {}) {
-  if (!conn) throw new Error(SITE ? 'Primeiro entre com a senha.' : 'Primeiro ligue este tablet ao computador.');
+  if (!conn) throw new Error('Primeiro ligue este tablet ao computador.');
   let r;
   try {
     r = await fetch(conn.base + path, { ...opts, headers: { ...opts.headers, Authorization: `Bearer ${conn.token}` }, signal: signal || AbortSignal.timeout(timeout) });
@@ -53,7 +52,7 @@ async function remote(path, { timeout = 120000, signal, ...opts } = {}) {
     throw new Error(OFFLINE);
   }
   setOnline(r.status !== 401);
-  if (r.status === 401) askPairing(SITE ? 'Entre de novo com a senha.' : 'Este tablet foi desligado no computador. Para ligar de novo, use um código novo.');
+  if (r.status === 401) askPairing('Este tablet foi desligado no computador. Para ligar de novo, use um código novo.');
   return r;
 }
 
@@ -230,9 +229,9 @@ export function download(id, onProgress) {
         if (loose > 8 << 20) { parts.push(new Blob(chunk)); chunk = []; loose = 0; }
         onProgress?.(total ? Math.min(99, Math.floor((size / total) * 100)) : null);
       }
-    } catch { throw new Error('O download parou no meio. Confira a internet e tente de novo.'); }
+    } catch { throw new Error('O download parou no meio. Confira o Wi-Fi e o computador e tente de novo.'); }
     const blob = new Blob([...parts, ...chunk]);
-    try { await put('files', id, blob); } catch { throw new Error('Não coube neste aparelho. Tire algum livro baixado e tente de novo.'); }
+    try { await put('files', id, blob); } catch { throw new Error('Não coube no tablet. Tire algum livro baixado e tente de novo.'); }
     have.add(id);
     return blob;
   }
@@ -263,7 +262,6 @@ export const keepAwake = (v) => APP?.telaAcesa(v);
 // ---------- ligar ao computador ----------
 export const connection = () => ({ paired: Boolean(conn), online, name: conn?.nome || '', updated: Boolean(stamp) });
 export async function disconnect() {
-  if (SITE) await remote('/api/tablet/sair', { method: 'POST', timeout: 5000 }).catch(() => {});
   for (const s of ['kv', 'covers', 'files']) await store(s, 'readwrite', (o) => o.clear());
   localStorage.removeItem('achebook-lendo');
   location.reload();
@@ -276,15 +274,7 @@ function askPairing(message = '') {
   if (panel) return;
   panel = document.createElement('dialog');
   panel.className = 'pair';
-  panel.innerHTML = SITE ? `<form class="pair-in" method="dialog" novalidate>
-      <span class="logo" aria-label="acheBook"><b>ache</b><i>Book</i></span>
-      <h1>Entrar na estante</h1>
-      <label class="f"><span>Senha</span><input name="senha" type="password" autocomplete="current-password" maxlength="200"></label>
-      <label class="see"><input type="checkbox" data-see> Mostrar a senha</label>
-      <p class="form-error" role="alert"></p>
-      <button class="btn ink">Entrar</button>
-      ${stamp ? '<button type="button" class="btn ghost" data-later>Agora não, ver a estante guardada</button>' : ''}
-    </form>` : `<form class="pair-in" method="dialog" novalidate>
+  panel.innerHTML = `<form class="pair-in" method="dialog" novalidate>
       <span class="logo" aria-label="acheBook"><b>ache</b><i>Book</i></span>
       <h1>Ligar ao computador</h1>
       <ol><li>No computador, abra o acheBook e entre em <b>Ajustes</b>.</li><li>Em “Ler no tablet”, clique em <b>Ligar um tablet</b>.</li><li>Digite aqui os seis números que aparecem lá.</li></ol>
@@ -302,31 +292,7 @@ function askPairing(message = '') {
   const close = () => { panel?.remove(); panel = null; pairedDone(); };
   panel.querySelector('[data-later]')?.addEventListener('click', close);
   panel.addEventListener('cancel', (e) => e.preventDefault());
-  panel.querySelector('[data-see]')?.addEventListener('change', (e) => { f.elements.senha.type = e.target.checked ? 'text' : 'password'; });
-  const joined = async (base, d) => {
-    // outro computador, outro acervo: o que estava guardado não vale mais
-    if (conn && conn.id !== d.id) { for (const s of ['covers', 'files']) await store(s, 'readwrite', (o) => o.clear()); have = new Set(); localStorage.removeItem('achebook-lendo'); }
-    conn = { base, token: d.token, id: d.id, nome: d.nome };
-    await put('kv', 'conn', conn);
-    stamp = null;
-    await check({ now: true });
-    close();
-    tell('conexao', online);
-  };
-  if (SITE) f.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const senha = f.elements.senha.value;
-    if (!senha) { err.textContent = 'Digite a senha.'; return; }
-    const btn = f.querySelector('.btn.ink');
-    btn.disabled = true; btn.textContent = 'Entrando…'; err.textContent = '';
-    try {
-      const r = await fetch('/api/tablet/entrar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ senha }), signal: AbortSignal.timeout(20000) }).catch(() => { throw new Error(OFFLINE); });
-      const d = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(d.error || OFFLINE);
-      await joined('', d);
-    } catch (ex) { err.textContent = ex.message; } finally { btn.disabled = false; btn.textContent = 'Entrar'; }
-  });
-  else f.addEventListener('submit', async (e) => {
+  f.addEventListener('submit', async (e) => {
     e.preventDefault();
     const codigo = f.elements.codigo.value.replace(/\D/g, '');
     if (codigo.length !== 6) { err.textContent = 'O código tem seis números.'; return; }
@@ -345,13 +311,20 @@ function askPairing(message = '') {
         if (!r) { manual.hidden = !APP; continue; }
         const d = await r.json().catch(() => ({}));
         if (!r.ok) { last = new Error(d.error || 'Não consegui ligar.'); continue; }
-        await joined(base, d);
+        // outro computador, outro acervo: o que estava guardado não vale mais
+        if (conn && conn.id !== d.id) { for (const s of ['covers', 'files']) await store(s, 'readwrite', (o) => o.clear()); have = new Set(); localStorage.removeItem('achebook-lendo'); }
+        conn = { base, token: d.token, id: d.id, nome: d.nome };
+        await put('kv', 'conn', conn);
+        stamp = null;
+        await check({ now: true });
+        close();
+        tell('conexao', online);
         return;
       }
       throw last;
     } catch (ex) { err.textContent = ex.message; } finally { btn.disabled = false; btn.textContent = 'Ligar'; }
   });
   panel.showModal();
-  (f.elements.senha || f.elements.codigo).focus();
+  f.elements.codigo.focus();
 }
 if (conn) { pairedDone(); if (stamp) check({ now: true }); else await check({ now: true }); } else askPairing();
